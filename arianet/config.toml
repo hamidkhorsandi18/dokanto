@@ -1,0 +1,12 @@
+# Arianet project settings, applied on every deploy (only what this file names changes).
+# Docs: https://docs.ariaservice.net/baas/git
+#
+# [auth]
+# site_url = "https://example.com"
+# redirect_urls = ["https://example.com/*"]
+#
+# [storage.buckets.images]
+# public = true
+#
+# [functions.hello]
+# verify_jwt = false
