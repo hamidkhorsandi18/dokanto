@@ -229,7 +229,7 @@
   const API = "https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 
   // کلید قابل انتشار پروژه خودت را اینجا قرار بده
-  const API_KEY = "PUBLISHABLE_KEY_HERE";
+  const API_KEY = "baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
 
   const params = new URLSearchParams(window.location.search);
   const storeId = params.get("store_id");
@@ -287,11 +287,7 @@
 
   async function loadProducts() {
     try {
-      const url =
-        API +
-        "/rest/v1/products?select=id,name,description,price,stock,image_url,discount_percent,discount_price,store_id" +
-        "&store_id=eq." + encodeURIComponent(storeId) +
-        "&is_active=eq.true";
+      const url =API + "/rest/v1/public_stores?select=id,name,description,is_active",
 
       const response = await fetch(url, {
         headers: {
@@ -420,4 +416,3 @@
 
 </body>
 </html>
-const API_KEY = "baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
