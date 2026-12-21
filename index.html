@@ -1,12 +1,423 @@
-<!doctype html>
-<html lang="en">
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My Arianet site</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>فروشگاه اینترنتی دکانتو</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Tahoma, Arial, sans-serif;
+      background: #f5f6fa;
+      color: #222;
+      line-height: 1.8;
+    }
+
+    header {
+      background: #172554;
+      color: white;
+      padding: 18px 5%;
+    }
+
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .logo {
+      font-size: 25px;
+      font-weight: bold;
+    }
+
+    .cart {
+      background: white;
+      color: #172554;
+      padding: 8px 15px;
+      border-radius: 10px;
+      font-weight: bold;
+    }
+
+    .hero {
+      margin: 22px auto;
+      width: 90%;
+      padding: 35px 20px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: white;
+      text-align: center;
+    }
+
+    .hero h1 {
+      font-size: 26px;
+      margin-bottom: 8px;
+    }
+
+    .hero p {
+      color: #e0e7ff;
+    }
+
+    .container {
+      width: 90%;
+      max-width: 1200px;
+      margin: auto;
+    }
+
+    .search-box {
+      margin: 25px 0;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 14px;
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      font-size: 15px;
+      outline: none;
+    }
+
+    .section-title {
+      font-size: 21px;
+      margin: 25px 0 15px;
+    }
+
+    .products {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 18px;
+      padding-bottom: 35px;
+    }
+
+    .product {
+      background: white;
+      border-radius: 15px;
+      overflow: hidden;
+      box-shadow: 0 3px 12px #0000000d;
+      padding-bottom: 15px;
+    }
+
+    .product img {
+      width: 100%;
+      height: 180px;
+      object-fit: cover;
+      background: #eee;
+    }
+
+    .product-info {
+      padding: 12px;
+    }
+
+    .product h3 {
+      font-size: 16px;
+      margin-bottom: 8px;
+    }
+
+    .description {
+      font-size: 13px;
+      color: #777;
+      min-height: 42px;
+    }
+
+    .price {
+      font-size: 17px;
+      color: #172554;
+      font-weight: bold;
+      margin: 10px 0;
+    }
+
+    .old-price {
+      color: #999;
+      text-decoration: line-through;
+      font-size: 12px;
+      margin-right: 5px;
+    }
+
+    .add-button {
+      width: 100%;
+      border: none;
+      background: #2563eb;
+      color: white;
+      padding: 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .add-button:disabled {
+      background: #999;
+      cursor: not-allowed;
+    }
+
+    .message {
+      text-align: center;
+      padding: 25px;
+      color: #666;
+    }
+
+    footer {
+      background: #172554;
+      color: white;
+      text-align: center;
+      padding: 20px;
+      margin-top: 30px;
+      font-size: 13px;
+    }
+
+    @media (max-width: 600px) {
+      .hero h1 {
+        font-size: 21px;
+      }
+
+      .products {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .product img {
+        height: 135px;
+      }
+    }
+  </style>
 </head>
+
 <body>
-  <h1>It works</h1>
-  <p>This page is index.html at the root of the repository. Replace it with your site and push.</p>
+
+<header>
+  <div class="top">
+    <div class="logo">DOKANTO | دکانتو</div>
+    <div class="cart">سبد خرید: <span id="cartCount">۰</span></div>
+  </div>
+</header>
+
+<section class="hero">
+  <h1 id="storeName">به فروشگاه دکانتو خوش آمدید</h1>
+  <p id="storeDescription">محصولات فروشگاه را مشاهده کنید و انتخاب کنید.</p>
+</section>
+
+<main class="container">
+
+  <div class="search-box">
+    <input
+      type="text"
+      id="searchInput"
+      placeholder="جست‌وجوی محصول..."
+    >
+  </div>
+
+  <h2 class="section-title">محصولات فروشگاه</h2>
+
+  <div id="products" class="products">
+    <div class="message">در حال دریافت محصولات...</div>
+  </div>
+
+</main>
+
+<footer>
+  <p>ساخته شده با دکانتو | DOKANTO</p>
+</footer>
+
+<script>
+  const API = "https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
+
+  // کلید قابل انتشار پروژه خودت را اینجا قرار بده
+  const API_KEY = "PUBLISHABLE_KEY_HERE";
+
+  const params = new URLSearchParams(window.location.search);
+  const storeId = params.get("store_id");
+
+  let allProducts = [];
+  let cartCount = 0;
+
+  async function loadStore() {
+    try {
+      const response = await fetch(
+        API + "/rest/v1/public_stores?select=id,name,description,logo_url,is_active",
+        {
+          headers: {
+            "apikey": API_KEY
+          }
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("خطا در دریافت فروشگاه");
+      }
+
+      const stores = await response.json();
+
+      const store = stores.find(item =>
+        item.id === storeId && item.is_active === true
+      );
+
+      if (!store) {
+        document.getElementById("storeName").textContent =
+          "فروشگاه پیدا نشد";
+
+        document.getElementById("storeDescription").textContent =
+          "لینک فروشگاه معتبر نیست.";
+
+        document.getElementById("products").innerHTML =
+          '<div class="message">فروشگاه موردنظر در دسترس نیست.</div>';
+
+        return;
+      }
+
+      document.getElementById("storeName").textContent = store.name;
+      document.getElementById("storeDescription").textContent =
+        store.description || "به فروشگاه ما خوش آمدید";
+
+      await loadProducts();
+
+    } catch (error) {
+      document.getElementById("products").innerHTML =
+        '<div class="message">خطا در اتصال به فروشگاه. لطفاً دوباره تلاش کنید.</div>';
+
+      console.error(error);
+    }
+  }
+
+  async function loadProducts() {
+    try {
+      const url =
+        API +
+        "/rest/v1/products?select=id,name,description,price,stock,image_url,discount_percent,discount_price,store_id" +
+        "&store_id=eq." + encodeURIComponent(storeId) +
+        "&is_active=eq.true";
+
+      const response = await fetch(url, {
+        headers: {
+          "apikey": API_KEY
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error("خطا در دریافت محصولات");
+      }
+
+      allProducts = await response.json();
+      showProducts(allProducts);
+
+    } catch (error) {
+      document.getElementById("products").innerHTML =
+        '<div class="message">دریافت محصولات ناموفق بود.</div>';
+
+      console.error(error);
+    }
+  }
+
+  function escapeText(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;"
+    })[char]);
+  }
+
+  function showProducts(products) {
+    const container = document.getElementById("products");
+
+    if (!products.length) {
+      container.innerHTML =
+        '<div class="message">هنوز محصولی در این فروشگاه ثبت نشده است.</div>';
+      return;
+    }
+
+    container.innerHTML = products.map(product => {
+      const price = Number(product.price || 0);
+      const discountPrice = Number(product.discount_price || 0);
+      const hasDiscount = discountPrice > 0 && discountPrice < price;
+      const finalPrice = hasDiscount ? discountPrice : price;
+      const imageUrl = product.image_url || "";
+
+      const safeImage = /^https?:\/\//i.test(imageUrl)
+        ? escapeText(imageUrl)
+        : "";
+
+      return `
+        <article class="product">
+
+          <img
+            src="${safeImage || "https://placehold.co/400x300?text=Dokanto"}"
+            alt="${escapeText(product.name)}"
+            loading="lazy"
+          >
+
+          <div class="product-info">
+
+            <h3>${escapeText(product.name)}</h3>
+
+            <p class="description">
+              ${escapeText(product.description || "")}
+            </p>
+
+            <div class="price">
+              ${finalPrice.toLocaleString("fa-IR")} تومان
+
+              ${hasDiscount
+                ? `<span class="old-price">
+                    ${price.toLocaleString("fa-IR")} تومان
+                   </span>`
+                : ""
+              }
+            </div>
+
+            <button
+              class="add-button"
+              ${Number(product.stock || 0) <= 0 ? "disabled" : ""}
+              onclick="addToCart()"
+            >
+              ${Number(product.stock || 0) <= 0
+                ? "ناموجود"
+                : "افزودن به سبد خرید"
+              }
+            </button>
+
+          </div>
+        </article>
+      `;
+    }).join("");
+  }
+
+  function addToCart() {
+    cartCount++;
+
+    document.getElementById("cartCount").textContent =
+      cartCount.toLocaleString("fa-IR");
+  }
+
+  document.getElementById("searchInput")
+    .addEventListener("input", function() {
+      const search = this.value.trim().toLowerCase();
+
+      const filtered = allProducts.filter(product =>
+        String(product.name || "").toLowerCase().includes(search)
+      );
+
+      showProducts(filtered);
+    });
+
+  if (!storeId) {
+    document.getElementById("storeName").textContent =
+      "به دکانتو خوش آمدید";
+
+    document.getElementById("products").innerHTML =
+      '<div class="message">شناسه فروشگاه در لینک وجود ندارد.</div>';
+  } else {
+    loadStore();
+  }
+</script>
+
 </body>
 </html>
+const API_KEY = "baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
