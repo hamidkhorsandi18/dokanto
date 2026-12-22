@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -57,6 +56,67 @@ header{background:#172554;color:white;padding:18px 5%}
 .order-success{margin-top:20px;background:#ecfdf5;border:1px solid #86efac;border-radius:12px;padding:16px}
 .order-success strong{color:#166534}
 .tracking-token{direction:ltr;text-align:center;background:white;padding:12px;border-radius:8px;margin:12px 0;word-break:break-all;font-weight:bold}
+
+/* بخش پیگیری سفارش */
+.tracking-box{
+background:white;
+padding:18px;
+margin:20px 0;
+border-radius:15px;
+box-shadow:0 3px 12px #0000000d;
+}
+.tracking-box h2{
+font-size:19px;
+margin-bottom:8px;
+}
+.tracking-box p{
+font-size:13px;
+color:#666;
+}
+.tracking-box input{
+width:100%;
+padding:12px;
+border:1px solid #ddd;
+border-radius:9px;
+font-family:inherit;
+font-size:14px;
+direction:ltr;
+text-align:left;
+margin:10px 0;
+}
+.tracking-box button{
+width:100%;
+padding:12px;
+background:#2563eb;
+color:white;
+border:0;
+border-radius:9px;
+font-family:inherit;
+font-size:15px;
+cursor:pointer;
+}
+.tracking-box button:disabled{
+background:#999;
+cursor:not-allowed;
+}
+.tracking-result{
+margin-top:15px;
+padding:14px;
+border-radius:10px;
+background:#eff6ff;
+font-size:14px;
+}
+.tracking-result[hidden]{
+display:none;
+}
+.tracking-result p{
+margin:6px 0;
+color:#222;
+}
+.tracking-result .tracking-status{
+font-weight:bold;
+color:#172554;
+}
 footer{background:#172554;color:white;text-align:center;padding:20px;margin-top:30px;font-size:13px}
 @media(max-width:600px){
 .hero h1{font-size:21px}
@@ -138,6 +198,30 @@ footer{background:#172554;color:white;text-align:center;padding:20px;margin-top:
 <div id="trackingToken" class="tracking-token"></div>
 <p>برای پیگیری سفارش در مراجعات بعدی به این کد نیاز دارید.</p>
 </section>
+</section>
+
+<!-- بخش پیگیری سفارش -->
+<section class="tracking-box">
+<h2>پیگیری سفارش</h2>
+<p>کد پیگیری سفارش خود را وارد کنید:</p>
+
+<input
+id="trackingInput"
+type="text"
+placeholder="کد پیگیری سفارش"
+maxlength="36"
+autocomplete="off"
+>
+
+<button
+id="trackingButton"
+type="button"
+onclick="trackOrder()"
+>
+پیگیری سفارش
+</button>
+
+<div id="trackingResult" class="tracking-result" hidden></div>
 </section>
 
 <div class="search-box">
@@ -550,20 +634,23 @@ button.textContent = "ثبت نهایی سفارش";
 }
 }
 
-document.getElementById("searchInput").addEventListener("input",function() {
-showProducts(getFilteredProducts());
-});
-
-if(!storeId) {
-document.getElementById("storeName").textContent = "به دکانتو خوش آمدید";
-document.getElementById("products").innerHTML =
-'<div class="message">شناسه فروشگاه در لینک وجود ندارد.</div>';
-} else {
-loadSavedCart();
-loadStore();
+/* تبدیل وضعیت‌های دیتابیس به متن فارسی */
+function translateOrderStatus(status) {
+const statuses = {
+pending:"در انتظار بررسی",
+confirmed:"تأیید شده",
+processing:"در حال آماده‌سازی",
+shipped:"ارسال شده",
+delivered:"تحویل داده شده",
+cancelled:"لغو شده"
+};
+return statuses[status] || status || "نامشخص";
 }
 
-updateCart();
-</script>
-</body>
-</html>
+function translatePaymentStatus(status) {
+const statuses = {
+pending:"در انتظار پرداخت",
+paid:"پرداخت شده",
+failed:"پرداخت ناموفق",
+rejected:"پرداخت رد شده",
+refunded:"مبلغ بازگردانده شده"
