@@ -287,7 +287,11 @@
 
   async function loadProducts() {
     try {
-      const url =API + "/rest/v1/public_stores?select=id,name,description,is_active",
+      const url =
+        API +
+        "/rest/v1/products?select=id,name,description,price,stock,image_url,discount_percent,discount_price,store_id" +
+        "&store_id=eq." + encodeURIComponent(storeId) +
+        "&is_active=eq.true";
 
       const response = await fetch(url, {
         headers: {
