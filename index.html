@@ -68,13 +68,17 @@ footer{background:#172554;color:white;text-align:center;padding:20px;margin-top:
 <div class="logo">DOKANTO | دکانتو</div>
 
 <div class="header-actions">
+
+<!-- پیگیری سفارش سمت راست -->
+<button class="track-top" onclick="toggleTracking()">
+پیگیری سفارش
+</button>
+
+<!-- سبد خرید سمت چپ -->
 <button class="cart" onclick="toggleCart()">
 سبد خرید: <span id="cartCount">۰</span>
 </button>
 
-<button class="track-top" onclick="toggleTracking()">
-پیگیری سفارش
-</button>
 </div>
 </div>
 </header>
@@ -150,7 +154,7 @@ footer{background:#172554;color:white;text-align:center;padding:20px;margin-top:
 <script>
 const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 
-// کلید Publishable صحیح پروژه را اینجا قرار بده.
+// کلید Publishable پروژه حفظ شده است.
 const API_KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
 
 const params=new URLSearchParams(location.search);
@@ -253,6 +257,27 @@ return s+Number(x.quantity||0);
 
 }
 
+// تعداد باقی‌مانده با درنظرگرفتن سبد خرید
+function remainingStock(p){
+
+const stock=Number(p.stock||0);
+const reserved=Number(cartItems[p.id]?.quantity||0);
+
+return Math.max(0,stock-reserved);
+}
+
+// نمایش محصولات مطابق عبارت جست‌وجو
+function refreshProductList(){
+
+const q=el("searchInput").value.trim().toLowerCase();
+
+const filtered=allProducts.filter(p=>
+String(p.name||"").toLowerCase().includes(q)
+);
+
+showProducts(filtered);
+}
+
 // نمایش و مخفی کردن پیگیری سفارش
 function toggleTracking(){
 
@@ -340,7 +365,30 @@ throw new Error("پاسخ محصولات معتبر نیست.");
 
 allProducts=data;
 
-showProducts(allProducts);
+// اصلاح سبد خرید قدیمی در صورت تغییر موجودی دیتابیس
+for(const id of Object.keys(cartItems)){
+
+const p=allProducts.find(x=>String(x.id)===String(id));
+
+if(!p){
+delete cartItems[id];
+continue;
+}
+
+const stock=Number(p.stock||0);
+const quantity=Number(cartItems[id].quantity||0);
+
+if(stock<=0){
+delete cartItems[id];
+}else if(quantity>stock){
+cartItems[id].quantity=stock;
+}else if(quantity<=0){
+delete cartItems[id];
+}
+
+}
+
+saveCart();
 updateCart();
 
 }catch(e){
@@ -354,7 +402,7 @@ console.error("Products loading error:",e);
 }
 }
 
-// نمایش محصولات همراه موجودی
+// نمایش محصولات همراه موجودی باقی‌مانده
 function showProducts(list){
 
 if(!list.length){
@@ -367,7 +415,7 @@ return;
 
 el("products").innerHTML=list.map(p=>{
 
-const stock=Number(p.stock||0);
+const stock=remainingStock(p);
 const old=Number(p.price||0);
 const discounted=Number(p.discount_price||0);
 const has=discounted>0&&discounted<old;
@@ -408,19 +456,21 @@ ${stock<=0?"ناموجود":"افزودن به سبد خرید"}
 }).join("");
 }
 
-// افزودن به سبد
+// افزودن به سبد و کاهش موجودی نمایشی
 function addCart(id){
 
 const p=allProducts.find(x=>String(x.id)===String(id));
 
 if(!p)return;
 
-const n=Number(cartItems[id]?.quantity||0);
+const remaining=remainingStock(p);
 
-if(n>=Number(p.stock||0)){
+if(remaining<=0){
 alert("موجودی محصول کافی نیست.");
 return;
 }
+
+const n=Number(cartItems[id]?.quantity||0);
 
 cartItems[id]={quantity:n+1};
 
@@ -459,7 +509,7 @@ saveCart();
 updateCart();
 }
 
-// بروزرسانی سبد خرید
+// بروزرسانی سبد خرید و موجودی محصولات
 function updateCart(){
 
 el("cartCount").textContent=price(countCart());
@@ -474,6 +524,7 @@ el("cartItems").innerHTML=
 
 el("cartTotal").textContent="۰";
 
+refreshProductList();
 return;
 }
 
@@ -511,9 +562,12 @@ return `<div class="cart-item">
 }).join("");
 
 el("cartTotal").textContent=price(total);
+
+// پس از هر تغییر سبد، موجودی محصولات به‌روز شود
+refreshProductList();
 }
 
-// رفتن به پرداخت و ثبت سفارش
+// رفتن به ثبت سفارش
 function showCheckout(){
 
 if(!countCart()){
@@ -540,6 +594,18 @@ return;
 if(!countCart()){
 alert("سبد خرید خالی است.");
 return;
+}
+
+// بررسی دوباره موجودی پیش از ثبت سفارش
+for(const [id,item] of Object.entries(cartItems)){
+
+const p=allProducts.find(x=>String(x.id)===String(id));
+
+if(!p||Number(item.quantity)>Number(p.stock||0)){
+alert("موجودی یکی از محصولات کافی نیست. سبد خرید را بررسی کنید.");
+return;
+}
+
 }
 
 const items=Object.entries(cartItems).map(([id,item])=>({
@@ -745,15 +811,7 @@ button.textContent="پیگیری سفارش";
 
 // جست‌وجوی محصول
 el("searchInput").addEventListener("input",function(){
-
-const q=this.value.trim().toLowerCase();
-
-showProducts(
-allProducts.filter(p=>
-String(p.name||"").toLowerCase().includes(q)
-)
-);
-
+refreshProductList();
 });
 
 // شروع برنامه
