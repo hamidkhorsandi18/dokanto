@@ -68,17 +68,10 @@ footer{background:#172554;color:white;text-align:center;padding:20px;margin-top:
 <div class="logo">DOKANTO | دکانتو</div>
 
 <div class="header-actions">
-
-<!-- پیگیری سفارش سمت راست -->
-<button class="track-top" onclick="toggleTracking()">
-پیگیری سفارش
-</button>
-
-<!-- سبد خرید سمت چپ -->
+<button class="track-top" onclick="toggleTracking()">پیگیری سفارش</button>
 <button class="cart" onclick="toggleCart()">
 سبد خرید: <span id="cartCount">۰</span>
 </button>
-
 </div>
 </div>
 </header>
@@ -111,7 +104,6 @@ footer{background:#172554;color:white;text-align:center;padding:20px;margin-top:
 <h2>اطلاعات ثبت سفارش</h2>
 
 <form id="checkoutForm">
-
 <label>نام و نام خانوادگی</label>
 <input id="customerName" required maxlength="120" autocomplete="name">
 
@@ -126,7 +118,6 @@ footer{background:#172554;color:white;text-align:center;padding:20px;margin-top:
 
 <button class="btn" id="submitOrder" type="submit">ثبت نهایی سفارش</button>
 <div id="checkoutMessage"></div>
-
 </form>
 </section>
 
@@ -154,7 +145,7 @@ footer{background:#172554;color:white;text-align:center;padding:20px;margin-top:
 <script>
 const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 
-// کلید Publishable پروژه حفظ شده است.
+// کلید Publishable پروژه
 const API_KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
 
 const params=new URLSearchParams(location.search);
@@ -166,6 +157,7 @@ let submitting=false;
 let trackingBusy=false;
 
 const storageKey="dokanto_cart_"+(storeId||"default");
+const pendingOrderKey=storageKey+"_pending_order";
 
 function el(id){
 return document.getElementById(id);
@@ -236,6 +228,103 @@ body:JSON.stringify(body)
 return await readResponse(r);
 }
 
+// ساخت شناسه یکتای درخواست
+function createRequestId(){
+
+if(typeof crypto!=="undefined"&&crypto.randomUUID){
+return crypto.randomUUID();
+}
+
+if(typeof crypto==="undefined"||!crypto.getRandomValues){
+throw new Error("مرورگر امکان ساخت شناسه امن درخواست را ندارد.");
+}
+
+const bytes=new Uint8Array(16);
+crypto.getRandomValues(bytes);
+
+bytes[6]=(bytes[6]&0x0f)|0x40;
+bytes[8]=(bytes[8]&0x3f)|0x80;
+
+const hex=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+
+return hex.slice(0,8)+"-"+hex.slice(8,12)+"-"+hex.slice(12,16)+"-"+hex.slice(16,20)+"-"+hex.slice(20);
+}
+
+// ساخت اثرانگشت اطلاعات سفارش
+function createOrderFingerprint(payload){
+
+const normalizedItems=payload.p_items
+.map(item=>({
+product_id:String(item.product_id),
+quantity:Number(item.quantity)
+}))
+.sort((a,b)=>a.product_id.localeCompare(b.product_id));
+
+return JSON.stringify({
+store_id:String(payload.p_store_id),
+customer_name:payload.p_customer_name,
+customer_phone:payload.p_customer_phone,
+shipping_address:payload.p_shipping_address,
+discount_code:(payload.p_discount_code||"").trim().toUpperCase(),
+items:normalizedItems
+});
+}
+
+// دریافت درخواست قبلی یا ساخت درخواست جدید
+function getPendingOrder(payload){
+
+const fingerprint=createOrderFingerprint(payload);
+
+let saved=null;
+
+try{
+const raw=localStorage.getItem(pendingOrderKey);
+saved=raw?JSON.parse(raw):null;
+}catch(e){
+saved=null;
+}
+
+if(
+saved&&
+saved.request_id&&
+saved.fingerprint===fingerprint
+){
+return saved;
+}
+
+const pending={
+request_id:createRequestId(),
+fingerprint:fingerprint
+};
+
+localStorage.setItem(pendingOrderKey,JSON.stringify(pending));
+
+return pending;
+}
+
+// حذف درخواست ذخیره‌شده پس از ثبت قطعی سفارش
+function clearPendingOrder(requestId){
+
+try{
+
+const raw=localStorage.getItem(pendingOrderKey);
+
+if(!raw)return;
+
+const saved=JSON.parse(raw);
+
+if(saved&&saved.request_id===requestId){
+localStorage.removeItem(pendingOrderKey);
+}
+
+}catch(e){
+
+console.error("Pending order cleanup error:",e);
+
+}
+
+}
+
 function saveCart(){
 localStorage.setItem(storageKey,JSON.stringify(cartItems));
 }
@@ -257,7 +346,6 @@ return s+Number(x.quantity||0);
 
 }
 
-// تعداد باقی‌مانده با درنظرگرفتن سبد خرید
 function remainingStock(p){
 
 const stock=Number(p.stock||0);
@@ -266,7 +354,6 @@ const reserved=Number(cartItems[p.id]?.quantity||0);
 return Math.max(0,stock-reserved);
 }
 
-// نمایش محصولات مطابق عبارت جست‌وجو
 function refreshProductList(){
 
 const q=el("searchInput").value.trim().toLowerCase();
@@ -278,7 +365,6 @@ String(p.name||"").toLowerCase().includes(q)
 showProducts(filtered);
 }
 
-// نمایش و مخفی کردن پیگیری سفارش
 function toggleTracking(){
 
 el("trackingPanel").hidden=!el("trackingPanel").hidden;
@@ -286,9 +372,9 @@ el("trackingPanel").hidden=!el("trackingPanel").hidden;
 if(!el("trackingPanel").hidden){
 el("trackingPanel").scrollIntoView({behavior:"smooth"});
 }
+
 }
 
-// نمایش و مخفی کردن سبد خرید
 function toggleCart(){
 
 el("cartPanel").hidden=!el("cartPanel").hidden;
@@ -296,9 +382,9 @@ el("cartPanel").hidden=!el("cartPanel").hidden;
 if(!el("cartPanel").hidden){
 el("cartPanel").scrollIntoView({behavior:"smooth"});
 }
+
 }
 
-// دریافت فروشگاه
 async function loadStore(){
 
 try{
@@ -341,9 +427,9 @@ esc(e.message)+'</div>';
 console.error("Store loading error:",e);
 
 }
+
 }
 
-// دریافت محصولات
 async function loadProducts(){
 
 try{
@@ -365,7 +451,6 @@ throw new Error("پاسخ محصولات معتبر نیست.");
 
 allProducts=data;
 
-// اصلاح سبد خرید قدیمی در صورت تغییر موجودی دیتابیس
 for(const id of Object.keys(cartItems)){
 
 const p=allProducts.find(x=>String(x.id)===String(id));
@@ -400,9 +485,9 @@ esc(e.message)+'</div>';
 console.error("Products loading error:",e);
 
 }
+
 }
 
-// نمایش محصولات همراه موجودی باقی‌مانده
 function showProducts(list){
 
 if(!list.length){
@@ -454,9 +539,9 @@ ${stock<=0?"ناموجود":"افزودن به سبد خرید"}
 </article>`;
 
 }).join("");
+
 }
 
-// افزودن به سبد و کاهش موجودی نمایشی
 function addCart(id){
 
 const p=allProducts.find(x=>String(x.id)===String(id));
@@ -476,9 +561,9 @@ cartItems[id]={quantity:n+1};
 
 saveCart();
 updateCart();
+
 }
 
-// تغییر تعداد
 function changeQty(id,d){
 
 const p=allProducts.find(x=>String(x.id)===String(id));
@@ -498,18 +583,18 @@ return;
 
 saveCart();
 updateCart();
+
 }
 
-// حذف از سبد
 function removeCart(id){
 
 delete cartItems[id];
 
 saveCart();
 updateCart();
+
 }
 
-// بروزرسانی سبد خرید و موجودی محصولات
 function updateCart(){
 
 el("cartCount").textContent=price(countCart());
@@ -526,6 +611,7 @@ el("cartTotal").textContent="۰";
 
 refreshProductList();
 return;
+
 }
 
 el("cartItems").innerHTML=ids.map(id=>{
@@ -563,11 +649,10 @@ return `<div class="cart-item">
 
 el("cartTotal").textContent=price(total);
 
-// پس از هر تغییر سبد، موجودی محصولات به‌روز شود
 refreshProductList();
+
 }
 
-// رفتن به ثبت سفارش
 function showCheckout(){
 
 if(!countCart()){
@@ -577,9 +662,10 @@ return;
 
 el("checkoutPanel").hidden=false;
 el("checkoutPanel").scrollIntoView({behavior:"smooth"});
+
 }
 
-// ثبت سفارش
+// ثبت سفارش با جلوگیری از سفارش تکراری
 el("checkoutForm").addEventListener("submit",async function(e){
 
 e.preventDefault();
@@ -596,7 +682,6 @@ alert("سبد خرید خالی است.");
 return;
 }
 
-// بررسی دوباره موجودی پیش از ثبت سفارش
 for(const [id,item] of Object.entries(cartItems)){
 
 const p=allProducts.find(x=>String(x.id)===String(id));
@@ -613,17 +698,7 @@ product_id:id,
 quantity:Number(item.quantity)
 }));
 
-const button=el("submitOrder");
-
-submitting=true;
-button.disabled=true;
-button.textContent="در حال ثبت سفارش...";
-
-el("checkoutMessage").textContent="";
-
-try{
-
-const result=await rpc("create_guest_order_v2",{
+const payload={
 
 p_store_id:storeId,
 
@@ -637,6 +712,30 @@ p_items:items,
 
 p_discount_code:el("discountCode").value.trim()||null
 
+};
+
+const button=el("submitOrder");
+
+submitting=true;
+button.disabled=true;
+button.textContent="در حال ثبت سفارش...";
+
+el("checkoutMessage").textContent="";
+
+let pendingRequest=null;
+
+try{
+
+// شناسه درخواست قبلی برای تلاش مجدد حفظ می‌شود
+pendingRequest=getPendingOrder(payload);
+
+// فراخوانی نسخه سوم تابع ثبت سفارش
+const result=await rpc("create_guest_order_v3",{
+
+...payload,
+
+p_request_id:pendingRequest.request_id
+
 });
 
 let token=result;
@@ -646,7 +745,7 @@ token=result[0];
 }
 
 if(token&&typeof token==="object"){
-token=token.create_guest_order_v2||
+token=token.create_guest_order_v3||
 token.tracking_token||
 token.id;
 }
@@ -658,6 +757,9 @@ throw new Error(
 );
 
 }
+
+// سفارش ثبت شده است؛ شناسه درخواست قبلی پاک می‌شود
+clearPendingOrder(pendingRequest.request_id);
 
 el("orderResult").hidden=false;
 
@@ -684,7 +786,8 @@ el("orderResult").scrollIntoView({behavior:"smooth"});
 
 el("checkoutMessage").innerHTML=
 '<p class="error">ثبت سفارش انجام نشد: '+
-esc(err.message)+'</p>';
+esc(err.message)+'</p>'+
+'<p class="error">اگر مشکل اتصال بوده، اطلاعات سفارش را تغییر ندهید و دوباره تلاش کنید تا همان درخواست قبلی بررسی شود.</p>';
 
 console.error("Order error:",err);
 
@@ -695,9 +798,9 @@ button.disabled=false;
 button.textContent="ثبت نهایی سفارش";
 
 }
+
 });
 
-// کپی کد رهگیری
 function copyTracking(){
 
 if(!window.lastTrackingToken)return;
@@ -713,9 +816,9 @@ navigator.clipboard.writeText(window.lastTrackingToken)
 alert("کد را دستی انتخاب کنید.");
 
 }
+
 }
 
-// پیگیری سفارش
 async function trackOrder(){
 
 if(trackingBusy)return;
@@ -807,14 +910,13 @@ button.disabled=false;
 button.textContent="پیگیری سفارش";
 
 }
+
 }
 
-// جست‌وجوی محصول
 el("searchInput").addEventListener("input",function(){
 refreshProductList();
 });
 
-// شروع برنامه
 if(!storeId){
 
 el("storeName").textContent="به دکانتو خوش آمدید";
