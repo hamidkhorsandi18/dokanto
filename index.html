@@ -4,23 +4,23 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#142238">
+<meta name="theme-color" content="#101d32">
 <title>فروشگاه دکانتو | DOKANTO</title>
 
 <style>
 :root{
-  --navy:#142238;
-  --navy2:#203653;
-  --gold:#c5a15b;
-  --gold-light:#ead9ad;
-  --cream:#f7f5ef;
+  --navy:#101d32;
+  --navy2:#1b304d;
+  --gold:#ff791f;
+  --gold-light:#ffb16e;
+  --cream:#f5f6f8;
   --white:#fff;
   --text:#263449;
   --muted:#788394;
-  --border:#e9e7e0;
+  --border:#e8eaf0;
   --green:#23845c;
   --red:#c44b4b;
-  --shadow:0 8px 28px rgba(20,34,56,.07);
+  --shadow:0 10px 30px rgba(16,29,50,.08);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
@@ -40,7 +40,8 @@ header{
   position:sticky;
   top:0;
   z-index:50;
-  box-shadow:0 4px 18px #14223820;
+  box-shadow:0 5px 22px #101d3230;
+  border-bottom:1px solid #ffffff12;
 }
 .header-inner{
   max-width:1250px;
@@ -60,7 +61,7 @@ header{
 .logo small{
   display:block;
   font-size:11px;
-  color:#fff;
+  color:#dce3ed;
   font-weight:400;
   letter-spacing:1px;
   margin-top:-5px;
@@ -74,7 +75,7 @@ header{
   border:1px solid #ffffff35;
   color:white;
   background:#ffffff12;
-  padding:9px 13px;
+  padding:9px 14px;
   border-radius:11px;
   font-size:12px;
   transition:.2s;
@@ -82,35 +83,43 @@ header{
 .header-btn:hover{background:#ffffff25}
 .cart-btn{
   background:var(--gold);
-  color:var(--navy);
+  color:#171f2d;
   border:0;
   font-weight:bold;
 }
+.cart-btn:hover{background:var(--gold-light)}
 
 .hero-wrap{
   background:var(--navy);
-  padding:28px 18px 70px;
+  padding:30px 18px 75px;
 }
 .hero{
   max-width:1200px;
   margin:auto;
-  min-height:260px;
+  min-height:275px;
   border:1px solid #ffffff20;
   border-radius:25px;
-  padding:42px 35px;
+  padding:42px 38px;
   background:
-    radial-gradient(circle at 12% 20%,#c5a15b35,transparent 35%),
-    linear-gradient(120deg,#203653,#142238 70%);
+    radial-gradient(circle at 12% 20%,#ff791f45,transparent 35%),
+    radial-gradient(circle at 90% 90%,#ff791f18,transparent 30%),
+    linear-gradient(120deg,#1b304d,#101d32 72%);
   color:white;
   display:flex;
   align-items:center;
   justify-content:space-between;
   gap:25px;
   overflow:hidden;
+  box-shadow:0 18px 45px #00000020;
 }
-.hero-content{max-width:650px}
+.hero-content{max-width:680px}
 .hero-label{
+  display:inline-block;
   color:var(--gold-light);
+  background:#ff791f1c;
+  border:1px solid #ff791f55;
+  border-radius:30px;
+  padding:5px 13px;
   font-size:12px;
   margin-bottom:13px;
 }
@@ -124,20 +133,22 @@ header{
   width:180px;
   height:180px;
   flex-shrink:0;
-  border:1px solid #c5a15b75;
+  border:2px solid #ff9a4d88;
   border-radius:50%;
   display:flex;
   align-items:center;
   justify-content:center;
   color:var(--gold-light);
-  font-size:42px;
-  box-shadow:0 0 0 18px #ffffff08,0 0 0 38px #ffffff05;
+  font-size:48px;
+  font-weight:900;
+  box-shadow:0 0 0 16px #ff791f0d,0 0 0 35px #ffffff08;
+  text-shadow:0 5px 20px #ff791f55;
 }
 
 .container{
   max-width:1200px;
   width:92%;
-  margin:-35px auto 0;
+  margin:-38px auto 0;
   position:relative;
 }
 .section-heading{
@@ -158,14 +169,19 @@ header{
 .search-area{
   background:white;
   border:1px solid var(--border);
-  border-radius:17px;
+  border-radius:15px;
   padding:13px;
   display:flex;
   align-items:center;
   gap:10px;
   box-shadow:var(--shadow);
+  transition:.2s;
 }
-.search-area span{font-size:20px}
+.search-area:focus-within{
+  border-color:var(--gold);
+  box-shadow:0 0 0 3px #ff791f18;
+}
+.search-area span{font-size:20px;color:var(--gold)}
 .search-area input{
   border:0;
   outline:0;
@@ -188,35 +204,40 @@ header{
   padding:8px 16px;
   border-radius:30px;
   font-size:12px;
+  transition:.2s;
 }
 .filter-btn.active{
   background:var(--navy);
   color:white;
   border-color:var(--navy);
 }
+.filter-btn:hover:not(.active){
+  border-color:var(--gold);
+  color:var(--gold);
+}
 
 .products{
   display:grid;
   grid-template-columns:repeat(4,minmax(0,1fr));
-  gap:17px;
+  gap:18px;
   padding-bottom:30px;
 }
 .product{
   background:white;
   border:1px solid var(--border);
-  border-radius:17px;
+  border-radius:18px;
   overflow:hidden;
   box-shadow:0 4px 15px #14223808;
-  transition:.2s;
+  transition:transform .22s,box-shadow .22s;
 }
 .product:hover{
-  transform:translateY(-4px);
+  transform:translateY(-5px);
   box-shadow:var(--shadow);
 }
 .product-image{
   position:relative;
-  background:#f0eee8;
-  height:205px;
+  background:#eef0f3;
+  height:210px;
   overflow:hidden;
 }
 .product-image img{
@@ -224,20 +245,21 @@ header{
   height:100%;
   object-fit:cover;
   display:block;
-  transition:.3s;
+  transition:.35s;
 }
-.product:hover .product-image img{transform:scale(1.04)}
+.product:hover .product-image img{transform:scale(1.05)}
 .discount-badge{
   position:absolute;
   top:11px;
   right:11px;
-  background:var(--red);
-  color:white;
-  border-radius:7px;
-  padding:3px 8px;
+  background:var(--gold);
+  color:#172033;
+  border-radius:8px;
+  padding:4px 9px;
   font-size:10px;
+  font-weight:bold;
 }
-.product-info{padding:14px}
+.product-info{padding:15px}
 .product h3{
   color:var(--navy);
   font-size:14px;
@@ -264,8 +286,9 @@ header{
 }
 .stock-label{
   color:var(--green);
-  font-size:10px;
-  margin-bottom:8px;
+  font-size:11px;
+  margin-bottom:9px;
+  min-height:22px;
 }
 .stock-label.out{color:var(--red)}
 .add-button{
@@ -273,9 +296,10 @@ header{
   background:var(--navy);
   color:white;
   border:0;
-  border-radius:9px;
-  padding:10px;
+  border-radius:10px;
+  padding:11px;
   font-size:12px;
+  font-weight:bold;
   transition:.2s;
 }
 .add-button:hover{background:var(--gold);color:var(--navy)}
@@ -293,6 +317,8 @@ header{
   color:var(--navy);
   font-size:18px;
   margin-bottom:15px;
+  padding-right:10px;
+  border-right:4px solid var(--gold);
 }
 .btn{
   background:var(--navy);
@@ -302,7 +328,11 @@ header{
   padding:11px 19px;
   font-size:13px;
 }
-.btn.gold{background:var(--gold);color:var(--navy);font-weight:bold}
+.btn.gold{
+  background:var(--gold);
+  color:var(--navy);
+  font-weight:bold;
+}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .panel input,.panel textarea{
   display:block;
@@ -315,7 +345,10 @@ header{
   background:#fcfcfa;
   outline:none;
 }
-.panel input:focus,.panel textarea:focus{border-color:var(--gold)}
+.panel input:focus,.panel textarea:focus{
+  border-color:var(--gold);
+  box-shadow:0 0 0 3px #ff791f15;
+}
 .panel textarea{min-height:90px;resize:vertical}
 .panel label{font-size:12px;color:var(--text)}
 .cart-item{
@@ -336,7 +369,7 @@ header{
   border-radius:7px;
   width:29px;
   height:29px;
-  background:#eeeae0;
+  background:#fff0e5;
   color:var(--navy);
 }
 .quantity-controls .remove-button{
@@ -362,7 +395,7 @@ header{
 .error{color:var(--red);font-size:13px;margin-top:10px;overflow-wrap:anywhere}
 .success{color:var(--green);font-size:13px;margin:10px 0}
 .result{
-  background:#f5f4ef;
+  background:#f5f6f8;
   border:1px solid var(--border);
   border-radius:12px;
   padding:15px;
@@ -378,6 +411,7 @@ footer{
   padding:25px 15px;
   margin-top:45px;
   font-size:11px;
+  border-top:3px solid var(--gold);
 }
 footer strong{color:var(--gold-light)}
 
@@ -684,6 +718,8 @@ async function loadProducts(){
     allProducts=data;
 
     showFilteredProducts();
+
+    // اعتبارسنجی سبد فقط پس از دریافت محصولات
     updateCart();
 
   }catch(e){
@@ -703,7 +739,7 @@ function showProducts(list){
   }
 
   el("products").innerHTML=list.map(p=>{
-    const stock=Number(p.stock||0);
+    const stock=Math.max(0,Number(p.stock||0));
     const old=Number(p.price||0);
     const discounted=Number(p.discount_price||0);
     const has=discounted>0&&discounted<old;
@@ -715,6 +751,15 @@ function showProducts(list){
     const img=/^https?:\/\//i.test(p.image_url||"")
       ?esc(p.image_url)
       :"https://placehold.co/500x400?text=Dokanto";
+
+    let stockText="";
+    if(stock<=0){
+      stockText="ناموجود";
+    }else if(stock===1){
+      stockText="فقط ۱ عدد باقی‌مانده";
+    }else{
+      stockText=price(stock)+" عدد باقی‌مانده";
+    }
 
     return `<article class="product">
       <div class="product-image">
@@ -735,7 +780,7 @@ function showProducts(list){
         </div>
 
         <div class="stock-label ${stock<=0?"out":""}">
-          ${stock<=0?"ناموجود":"موجود در فروشگاه"}
+          ${stockText}
         </div>
 
         <button class="add-button"
@@ -790,8 +835,9 @@ function addCart(id){
   if(!p)return;
 
   const n=Number(cartItems[id]?.quantity||0);
+  const stock=Math.max(0,Number(p.stock||0));
 
-  if(n>=Number(p.stock||0)){
+  if(n>=stock){
     alert("موجودی محصول کافی نیست.");
     return;
   }
@@ -808,10 +854,11 @@ function changeQty(id,d){
   if(!p||!cartItems[id])return;
 
   const n=Number(cartItems[id].quantity)+d;
+  const stock=Math.max(0,Number(p.stock||0));
 
   if(n<=0){
     delete cartItems[id];
-  }else if(n<=Number(p.stock||0)){
+  }else if(n<=stock){
     cartItems[id].quantity=n;
   }else{
     alert("موجودی محصول کافی نیست.");
@@ -963,7 +1010,8 @@ el("checkoutForm").addEventListener("submit",async function(e){
   const items=Object.entries(cartItems)
     .filter(([id,item])=>{
       const p=allProducts.find(x=>String(x.id)===String(id));
-      return p&&Number(item.quantity)>0;
+      return p&&Number(item.quantity)>0&&
+        Number(item.quantity)<=Number(p.stock||0);
     })
     .map(([id,item])=>({
       product_id:id,
@@ -1178,7 +1226,11 @@ if(!storeId){
 
 }else{
   loadCart();
-  updateCart();
+
+  // فقط شمارنده را نمایش بده؛ محصولات هنوز دریافت نشده‌اند.
+  // updateCart نباید در این مرحله اجرا شود.
+  el("cartCount").textContent=price(countCart());
+
   loadStore();
 }
 </script>
