@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -437,7 +438,6 @@ footer{
                  maxlength="20" autocomplete="tel"
                  placeholder="شماره تماس">
         </div>
-
       </div>
 
       <div class="form-group">
@@ -502,8 +502,8 @@ footer{
 
 const API = "https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 
-// کلید عمومی قبلی پروژه را اینجا قرار بده.
-const API_KEY = "baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
+// کلید عمومی قبلی پروژه را بدون تغییر نگه دار.
+const API_KEY = "کلید عمومی قبلی خودت";
 
 const params = new URLSearchParams(location.search);
 const storeId = params.get("store_id");
@@ -531,13 +531,21 @@ function price(value){
   return Number(value || 0).toLocaleString("fa-IR");
 }
 
+/* محاسبه قیمت با تخفیف ثابت یا درصدی */
 function finalPrice(product){
   const original = Number(product.price || 0);
   const discounted = Number(product.discount_price || 0);
+  const percent = Number(product.discount_percent || 0);
 
-  return discounted > 0 && discounted < original
-    ? discounted
-    : original;
+  if(discounted > 0 && discounted < original){
+    return discounted;
+  }
+
+  if(percent > 0 && percent <= 100){
+    return Math.round(original * (100 - percent) / 100);
+  }
+
+  return original;
 }
 
 function headers(){
@@ -674,409 +682,332 @@ function showError(id, message){
   el(id).innerHTML =
     '<div class="message">' + esc(message) + '</div>';
 }
+</script>
+function showProducts(list) {
+  productsGrid.innerHTML = "";
 
-function showProducts(list){
-  if(!list.length){
-    el("products").innerHTML =
-      '<div class="message">محصولی پیدا نشد.</div>';
+  if (!list || list.length === 0) {
+    productsGrid.innerHTML = '<p class="empty">محصولی پیدا نشد.</p>';
     return;
   }
 
-  el("products").innerHTML = list.map(product => {
-    const stock = Number(product.stock || 0);
-    const original = Number(product.price || 0);
-    const discounted = Number(product.discount_price || 0);
-    const hasDiscount = discounted > 0 && discounted < original;
+  list.forEach(product => {
+    const original = Number(product.price) || 0;
+    const final = finalPrice(product);
+    const hasDiscount = final < original;
 
-    const image = /^https?:\/\//i.test(product.image_url || "")
-      ? esc(product.image_url)
-      : "https://placehold.co/500x400?text=Dokanto";
+    const card = document.createElement("div");
+    card.className = "product-card";
 
-    return `
-      <article class="product">
-        <img class="product-image"
-             src="${image}"
-             alt="${esc(product.name)}"
-             loading="lazy"
-             onerror="this.onerror=null;this.src='https://placehold.co/500x400?text=Dokanto'">
+    let discountText = "";
+    if (hasDiscount) {
+      if (
+        Number(product.discount_price) > 0 &&
+        Number(product.discount_price) < original
+      ) {
+        discountText = "تخفیف";
+      } else if (
+        Number(product.discount_percent) > 0 &&
+        Number(product.discount_percent) <= 100
+      ) {
+        discountText = `${product.discount_percent}٪ تخفیف`;
+      }
+    }
 
-        <div class="product-info">
-          ${hasDiscount
-            ? '<span class="discount-label">تخفیف ویژه</span>'
-            : ''}
-
-          <h3>${esc(product.name)}</h3>
-
-          <p class="description">
-            ${esc(product.description || "بدون توضیحات")}
-          </p>
-
-          <div class="price">
-            ${price(finalPrice(product))} تومان
-            ${hasDiscount
-              ? `<span class="old-price">${price(original)}</span>`
-              : ''}
-          </div>
-
-          <div class="stock-label">
-            ${stock > 0 ? "موجود در فروشگاه" : "ناموجود"}
-          </div>
-
-          <button class="add-button"
-                  data-add="${esc(product.id)}"
-                  ${stock <= 0 ? "disabled" : ""}>
-            ${stock <= 0 ? "ناموجود" : "افزودن به سبد خرید"}
-          </button>
+    card.innerHTML = `
+      <img src="${product.image_url || ""}" alt="${product.name || "محصول"}">
+      <div class="product-info">
+        <h3>${product.name || ""}</h3>
+        <p>${product.description || ""}</p>
+        <div class="price">
+          ${
+            hasDiscount
+              ? `<del>${original.toLocaleString("fa-IR")} تومان</del>`
+              : ""
+          }
+          <strong>${final.toLocaleString("fa-IR")} تومان</strong>
         </div>
-      </article>
-    `;
-  }).join("");
-}
-
-function addCart(id){
-  const product = allProducts.find(
-    item => String(item.id) === String(id)
-  );
-
-  if(!product) return;
-
-  const quantity = Number(cartItems[id]?.quantity || 0);
-  const stock = Number(product.stock || 0);
-
-  if(quantity >= stock){
-    alert("موجودی محصول کافی نیست.");
-    return;
-  }
-
-  cartItems[id] = {quantity:quantity + 1};
-
-  saveCart();
-  updateCart();
-}
-
-function changeQty(id, change){
-  const product = allProducts.find(
-    item => String(item.id) === String(id)
-  );
-
-  if(!product || !cartItems[id]) return;
-
-  const next = Number(cartItems[id].quantity) + change;
-
-  if(next <= 0){
-    delete cartItems[id];
-  }else if(next <= Number(product.stock || 0)){
-    cartItems[id].quantity = next;
-  }else{
-    alert("موجودی محصول کافی نیست.");
-    return;
-  }
-
-  saveCart();
-  updateCart();
-}
-
-function removeCart(id){
-  delete cartItems[id];
-  saveCart();
-  updateCart();
-}
-
-function updateCart(){
-  el("cartCount").textContent = price(countCart());
-
-  let total = 0;
-  const ids = Object.keys(cartItems);
-
-  if(!ids.length){
-    el("cartItems").innerHTML =
-      '<div class="message">سبد خرید خالی است.</div>';
-
-    el("cartTotal").textContent = "۰";
-    return;
-  }
-
-  el("cartItems").innerHTML = ids.map(id => {
-    const product = allProducts.find(
-      item => String(item.id) === String(id)
-    );
-
-    if(!product) return "";
-
-    const quantity = Number(cartItems[id].quantity || 0);
-    const sum = finalPrice(product) * quantity;
-
-    total += sum;
-
-    return `
-      <div class="cart-item">
-        <div>
-          <div class="cart-item-name">${esc(product.name)}</div>
-          <div class="muted">${price(sum)} تومان</div>
-        </div>
-
-        <div class="quantity-controls">
-          <button data-change="${esc(id)}" data-value="1">+</button>
-          <span>${price(quantity)}</span>
-          <button data-change="${esc(id)}" data-value="-1">−</button>
-          <button class="remove"
-                  data-remove="${esc(id)}">حذف</button>
-        </div>
+        ${discountText ? `<span class="discount">${discountText}</span>` : ""}
+        <button onclick="addCart('${product.id}')">افزودن به سبد</button>
       </div>
     `;
-  }).join("");
 
-  el("cartTotal").textContent = price(total);
+    productsGrid.appendChild(card);
+  });
 }
 
-function toggleCart(){
-  el("cartPanel").hidden = !el("cartPanel").hidden;
+function addCart(productId) {
+  const product = products.find(p => String(p.id) === String(productId));
+  if (!product) return;
 
-  if(!el("cartPanel").hidden){
-    el("cartPanel").scrollIntoView({behavior:"smooth"});
+  const item = cart.find(p => String(p.id) === String(productId));
+
+  if (item) {
+    item.quantity += 1;
+  } else {
+    cart.push({
+      id: product.id,
+      name: product.name,
+      price: finalPrice(product),
+      quantity: 1
+    });
   }
+
+  updateCart();
 }
 
-function showCheckout(){
-  if(!countCart()){
+function changeQty(productId, amount) {
+  const item = cart.find(p => String(p.id) === String(productId));
+  if (!item) return;
+
+  item.quantity += amount;
+
+  if (item.quantity <= 0) {
+    cart = cart.filter(p => String(p.id) !== String(productId));
+  }
+
+  updateCart();
+}
+
+function removeCart(productId) {
+  cart = cart.filter(p => String(p.id) !== String(productId));
+  updateCart();
+}
+
+function updateCart() {
+  localStorage.setItem(cartKey, JSON.stringify(cart));
+
+  const count = cart.reduce((sum, item) => sum + item.quantity, 0);
+  cartCount.textContent = count;
+
+  const total = cart.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
+  );
+
+  cartTotal.textContent = total.toLocaleString("fa-IR") + " تومان";
+
+  if (cart.length === 0) {
+    cartItems.innerHTML = '<p class="empty">سبد خرید خالی است.</p>';
+    return;
+  }
+
+  cartItems.innerHTML = cart.map(item => `
+    <div class="cart-item">
+      <div>
+        <strong>${item.name}</strong>
+        <p>${(item.price * item.quantity).toLocaleString("fa-IR")} تومان</p>
+      </div>
+      <div class="quantity">
+        <button onclick="changeQty('${item.id}', 1)">+</button>
+        <span>${item.quantity}</span>
+        <button onclick="changeQty('${item.id}', -1)">-</button>
+        <button onclick="removeCart('${item.id}')">حذف</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function toggleCart() {
+  cartPanel.classList.toggle("open");
+}
+
+function showCheckout() {
+  if (cart.length === 0) {
     alert("سبد خرید خالی است.");
     return;
   }
 
-  el("checkoutPanel").hidden = false;
-  el("checkoutPanel").scrollIntoView({behavior:"smooth"});
+  cartPanel.classList.remove("open");
+  checkoutSection.scrollIntoView({ behavior: "smooth" });
 }
 
-function copyTracking(){
-  const token = window.lastTrackingToken;
-  if(!token) return;
-
-  if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(token)
-      .then(() => alert("کد رهگیری کپی شد."))
-      .catch(() => alert("کد را دستی کپی کنید."));
-  }else{
-    alert("کد رهگیری را دستی کپی کنید.");
-  }
+function copyTracking(token) {
+  navigator.clipboard.writeText(token)
+    .then(() => alert("کد پیگیری کپی شد."))
+    .catch(() => alert("کد پیگیری: " + token));
 }
 
-el("checkoutForm").addEventListener("submit", async event => {
+checkoutForm.addEventListener("submit", async function(event) {
   event.preventDefault();
 
-  if(submitting) return;
-
-  if(!storeId){
-    alert("شناسه فروشگاه معتبر نیست.");
-    return;
-  }
-
-  if(!countCart()){
+  if (cart.length === 0) {
     alert("سبد خرید خالی است.");
     return;
   }
 
-  const items = Object.entries(cartItems).map(([id,item]) => ({
-    product_id:id,
-    quantity:Number(item.quantity)
+  const customerName = document.getElementById("customerName").value.trim();
+  const customerPhone = document.getElementById("customerPhone").value.trim();
+  const shippingAddress = document.getElementById("shippingAddress").value.trim();
+  const discountCode = document.getElementById("discountCode").value.trim();
+
+  if (!customerName || !customerPhone || !shippingAddress) {
+    alert("لطفاً همه اطلاعات ضروری را وارد کنید.");
+    return;
+  }
+
+  const items = cart.map(item => ({
+    product_id: item.id,
+    quantity: item.quantity
   }));
 
-  const button = el("submitOrder");
+  const submitButton = checkoutForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  submitButton.textContent = "در حال ثبت سفارش...";
 
-  submitting = true;
-  button.disabled = true;
-  button.textContent = "در حال ثبت سفارش...";
-  el("checkoutMessage").textContent = "";
-
-  try{
-    const result = await rpc("create_guest_order_v2", {
-      p_store_id:storeId,
-      p_customer_name:el("customerName").value.trim(),
-      p_customer_phone:el("customerPhone").value.trim(),
-      p_shipping_address:el("shippingAddress").value.trim(),
-      p_items:items,
-      p_discount_code:el("discountCode").value.trim() || null
+  try {
+    const { data, error } = await supabase.rpc("create_guest_order_v2", {
+      p_store_id: storeId,
+      p_customer_name: customerName,
+      p_customer_phone: customerPhone,
+      p_shipping_address: shippingAddress,
+      p_items: items,
+      p_discount_code: discountCode || null
     });
 
-    let token = result;
+    if (error) throw error;
 
-    if(Array.isArray(result)){
-      token = result[0];
+    const result = Array.isArray(data) ? data[0] : data;
+    const trackingToken =
+      result?.tracking_token ||
+      result?.p_tracking_token ||
+      result?.id;
+
+    if (!trackingToken) {
+      throw new Error("کد پیگیری از سرور دریافت نشد.");
     }
 
-    if(token && typeof token === "object"){
-      token = token.create_guest_order_v2 ||
-              token.tracking_token ||
-              token.id;
-    }
-
-    if(typeof token !== "string" || !token){
-      throw new Error("پاسخ معتبر از سرور دریافت نشد.");
-    }
-
-    window.lastTrackingToken = token;
-
-    el("orderResult").hidden = false;
-
-    el("orderResultText").innerHTML = `
-      <div class="result">
-        <p class="success">سفارش با موفقیت ثبت شد.</p>
-        <p>کد رهگیری سفارش شما:</p>
-        <p><b>${esc(token)}</b></p>
-        <button class="primary-button"
-                type="button"
-                id="copyTrackingButton">
-          کپی کد رهگیری
-        </button>
-      </div>
-    `;
-
-    el("copyTrackingButton").addEventListener("click", copyTracking);
-
-    el("trackingInput").value = token;
-
-    cartItems = {};
-    saveCart();
+    cart = [];
     updateCart();
 
-    el("checkoutForm").reset();
+    checkoutForm.reset();
 
-    el("orderResult").scrollIntoView({behavior:"smooth"});
+    alert("سفارش با موفقیت ثبت شد.\nکد پیگیری: " + trackingToken);
+    copyTracking(trackingToken);
 
-  }catch(error){
-    el("checkoutMessage").innerHTML =
-      '<p class="error">ثبت سفارش انجام نشد: ' +
-      esc(error.message) + '</p>';
-
-    console.error("Order error:", error);
-
-  }finally{
-    submitting = false;
-    button.disabled = false;
-    button.textContent = "ثبت نهایی سفارش";
+  } catch (error) {
+    console.error(error);
+    alert("ثبت سفارش انجام نشد: " + (error.message || "خطای نامشخص"));
+  } finally {
+    submitButton.disabled = false;
+    submitButton.textContent = "ثبت سفارش";
   }
 });
 
-async function trackOrder(){
-  if(trackingBusy) return;
+async function trackOrder() {
+  const token = trackingInput.value.trim();
 
-  const token = el("trackingInput").value.trim();
-
-  if(!token){
-    el("trackingResult").innerHTML =
-      '<p class="error">کد رهگیری را وارد کنید.</p>';
+  if (!token) {
+    alert("کد پیگیری را وارد کنید.");
     return;
   }
 
-  trackingBusy = true;
+  trackingResult.innerHTML = "در حال بررسی...";
 
-  const button = el("trackButton");
-  button.disabled = true;
-  button.textContent = "در حال بررسی...";
-
-  el("trackingResult").textContent = "در حال بررسی سفارش...";
-
-  try{
-    const data = await rpc("get_guest_order_status", {
-      p_tracking_token:token
+  try {
+    const { data, error } = await supabase.rpc("get_guest_order_status", {
+      p_tracking_token: token
     });
 
-    const row = Array.isArray(data) ? data[0] : data;
+    if (error) throw error;
 
-    if(!row || !row.customer_name){
-      el("trackingResult").innerHTML =
-        '<p class="error">سفارشی با این کد پیدا نشد.</p>';
+    const order = Array.isArray(data) ? data[0] : data;
+
+    if (!order) {
+      trackingResult.innerHTML = "سفارشی با این کد پیدا نشد.";
       return;
     }
 
-    const orderStatus = {
-      pending:"در انتظار بررسی",
-      confirmed:"تأیید شده",
-      processing:"در حال آماده‌سازی",
-      ready_for_pickup:"آماده تحویل حضوری",
-      shipped:"ارسال شده",
-      delivered:"تحویل شده",
-      cancelled:"لغو شده"
-    };
-
-    const paymentStatus = {
-      pending:"در انتظار پرداخت",
-      submitted:"رسید پرداخت ارسال شده؛ در انتظار بررسی",
-      paid:"پرداخت تأیید شده",
-      rejected:"پرداخت رد شده"
-    };
-
-    el("trackingResult").innerHTML = `
-      <div class="result">
-        <p><b>نام مشتری:</b> ${esc(row.customer_name)}</p>
-        <p><b>مبلغ سفارش:</b> ${price(row.total_amount)} تومان</p>
-        <p><b>تخفیف:</b> ${price(row.discount_amount)} تومان</p>
-        <p><b>مبلغ نهایی:</b> ${price(row.final_amount)} تومان</p>
-        <p><b>وضعیت سفارش:</b>
-          ${esc(orderStatus[row.order_status] || row.order_status || "نامشخص")}
-        </p>
-        <p><b>وضعیت پرداخت:</b>
-          ${esc(paymentStatus[row.payment_status] || row.payment_status || "نامشخص")}
-        </p>
-        <p><b>تاریخ ثبت:</b> ${esc(row.created_at || "نامشخص")}</p>
+    trackingResult.innerHTML = `
+      <div class="tracking-card">
+        <h3>وضعیت سفارش</h3>
+        <p>نام مشتری: ${order.customer_name || "-"}</p>
+        <p>مبلغ سفارش: ${Number(order.final_amount || 0).toLocaleString("fa-IR")} تومان</p>
+        <p>وضعیت پرداخت: ${order.payment_status || "-"}</p>
+        <p>وضعیت سفارش: ${order.order_status || "-"}</p>
+        <p>تاریخ ثبت: ${order.created_at || "-"}</p>
       </div>
     `;
 
-  }catch(error){
-    el("trackingResult").innerHTML =
-      '<p class="error">خطا در پیگیری سفارش: ' +
-      esc(error.message) + '</p>';
-
-    console.error("Tracking error:", error);
-
-  }finally{
-    trackingBusy = false;
-    button.disabled = false;
-    button.textContent = "پیگیری سفارش";
+  } catch (error) {
+    console.error(error);
+    trackingResult.innerHTML = "خطا در دریافت وضعیت سفارش.";
   }
 }
 
-el("products").addEventListener("click", event => {
-  const button = event.target.closest("[data-add]");
-  if(button) addCart(button.dataset.add);
-});
+document.addEventListener("click", function(event) {
+  const target = event.target;
 
-el("cartItems").addEventListener("click", event => {
-  const change = event.target.closest("[data-change]");
-  const remove = event.target.closest("[data-remove]");
-
-  if(change){
-    changeQty(change.dataset.change, Number(change.dataset.value));
+  if (target.closest("#cartButton")) {
+    toggleCart();
   }
 
-  if(remove){
-    removeCart(remove.dataset.remove);
+  if (target.closest("#checkoutButton")) {
+    showCheckout();
+  }
+
+  if (target.closest("#trackButton")) {
+    trackOrder();
+  }
+
+  if (target.closest("#closeCart")) {
+    cartPanel.classList.remove("open");
   }
 });
 
-el("cartButton").addEventListener("click", toggleCart);
-el("checkoutStart").addEventListener("click", showCheckout);
-el("trackButton").addEventListener("click", trackOrder);
+searchInput.addEventListener("input", function() {
+  const query = searchInput.value.trim().toLowerCase();
 
-el("searchInput").addEventListener("input", event => {
-  const query = event.target.value.trim().toLowerCase();
-
-  showProducts(
-    allProducts.filter(product =>
-      String(product.name || "").toLowerCase().includes(query)
-    )
+  const filtered = products.filter(product =>
+    (product.name || "").toLowerCase().includes(query) ||
+    (product.description || "").toLowerCase().includes(query)
   );
+
+  showProducts(filtered);
 });
 
-if(!storeId){
-  el("storeName").textContent = "به دکانتو خوش آمدید";
-  el("products").innerHTML =
-    '<div class="message">شناسه فروشگاه در لینک وجود ندارد.</div>';
-}else{
-  loadCart();
-  updateCart();
+async function loadStore() {
+  try {
+    const { data: store, error: storeError } = await supabase
+      .from("public_stores")
+      .select("*")
+      .eq("id", storeId)
+      .single();
+
+    if (storeError) throw storeError;
+
+    if (!store) {
+      showError("فروشگاه پیدا نشد.");
+      return;
+    }
+
+    storeName.textContent = store.name || "فروشگاه";
+    storeDescription.textContent = store.description || "";
+
+    const { data: productList, error: productsError } = await supabase
+      .from("products")
+      .select("*")
+      .eq("store_id", storeId)
+      .eq("is_active", true)
+      .order("created_at", { ascending: false });
+
+    if (productsError) throw productsError;
+
+    products = productList || [];
+    showProducts(products);
+    updateCart();
+
+  } catch (error) {
+    console.error(error);
+    showError("بارگذاری فروشگاه با خطا روبه‌رو شد.");
+  }
+}
+
+if (!storeId) {
+  showError("شناسه فروشگاه در لینک وجود ندارد.");
+} else {
   loadStore();
 }
 </script>
-
 </body>
 </html>
