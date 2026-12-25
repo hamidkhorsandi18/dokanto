@@ -726,4 +726,288 @@ el("cartButton").addEventListener("click",function(){
 el("checkoutStart").addEventListener("click",function(){
   if(cartCount() <= 0){
     alert("سبد خرید خالی است.");
-   
+       return;
+  }
+
+  el("checkoutPanel").hidden = false;
+  el("checkoutPanel").scrollIntoView({
+    behavior:"smooth",
+    block:"start"
+  });
+});
+
+/* استخراج کد رهگیری از پاسخ تابع */
+function extractTrackingToken(data){
+  let result = data;
+
+  if(Array.isArray(result)){
+    result = result[0];
+  }
+
+  if(typeof result === "string"){
+    return result;
+  }
+
+  if(result && typeof result === "object"){
+    return result.tracking_token ||
+           result.p_tracking_token ||
+           result.token ||
+           null;
+  }
+
+  return null;
+}
+
+/* ثبت سفارش مهمان */
+el("checkoutForm").addEventListener("submit",async function(event){
+  event.preventDefault();
+
+  if(submitting) return;
+
+  if(!storeId){
+    showMessage("checkoutMessage","شناسه فروشگاه مشخص نیست.","error");
+    return;
+  }
+
+  if(cartCount() <= 0){
+    showMessage("checkoutMessage","سبد خرید خالی است.","error");
+    return;
+  }
+
+  const customerName = el("customerName").value.trim();
+  const customerPhone = el("customerPhone").value.trim();
+  const shippingAddress = el("shippingAddress").value.trim();
+  const discountCode = el("discountCode").value.trim();
+
+  if(!customerName || !customerPhone || !shippingAddress){
+    showMessage(
+      "checkoutMessage",
+      "لطفاً نام، شماره موبایل و آدرس را کامل وارد کنید.",
+      "error"
+    );
+    return;
+  }
+
+  /* کنترل دوباره موجودی پیش از ارسال */
+  for(const item of Object.values(cartItems)){
+    const product = allProducts.find(
+      p => String(p.id) === String(item.id)
+    );
+
+    if(!product){
+      showMessage(
+        "checkoutMessage",
+        "یکی از محصولات دیگر در فروشگاه موجود نیست. سبد را بررسی کنید.",
+        "error"
+      );
+      return;
+    }
+
+    const stock = Number(product.stock);
+    if(Number.isFinite(stock) && Number(item.quantity) > stock){
+      showMessage(
+        "checkoutMessage",
+        "تعداد انتخاب‌شده برای محصول «" + product.name +
+        "» بیشتر از موجودی است.",
+        "error"
+      );
+      return;
+    }
+  }
+
+  const items = Object.values(cartItems).map(item => ({
+    product_id:item.id,
+    quantity:Number(item.quantity)
+  }));
+
+  submitting = true;
+  const button = el("submitOrder");
+  button.disabled = true;
+  button.textContent = "در حال ثبت سفارش...";
+
+  showMessage("checkoutMessage","در حال ارتباط با سرور...");
+
+  try{
+    const data = await rpc("create_guest_order_v2",{
+      p_store_id:storeId,
+      p_customer_name:customerName,
+      p_customer_phone:customerPhone,
+      p_shipping_address:shippingAddress,
+      p_items:items,
+      p_discount_code:discountCode || null
+    });
+
+    const trackingToken = extractTrackingToken(data);
+
+    if(!trackingToken){
+      throw new Error(
+        "پاسخ سرور کد رهگیری نداشت. پیش از تلاش دوباره، وضعیت سفارش را بررسی کنید."
+      );
+    }
+
+    /* پاک کردن سبد فقط پس از دریافت کد رهگیری */
+    cartItems = {};
+    saveCart();
+    updateCart();
+
+    el("checkoutForm").reset();
+
+    el("orderResult").hidden = false;
+    el("orderResultText").replaceChildren();
+
+    const success = document.createElement("p");
+    success.className = "success";
+    success.textContent = "درخواست ثبت سفارش به سرور ارسال شد.";
+
+    const tokenLabel = document.createElement("p");
+    tokenLabel.textContent = "کد رهگیری سفارش:";
+
+    const tokenValue = document.createElement("p");
+    tokenValue.className = "result";
+    tokenValue.textContent = trackingToken;
+
+    const copyButton = document.createElement("button");
+    copyButton.type = "button";
+    copyButton.className = "secondary-button";
+    copyButton.textContent = "کپی کد رهگیری";
+    copyButton.addEventListener("click",async function(){
+      try{
+        await navigator.clipboard.writeText(trackingToken);
+        alert("کد رهگیری کپی شد.");
+      }catch(error){
+        alert("کد رهگیری شما: " + trackingToken);
+      }
+    });
+
+    el("orderResultText").append(
+      success,tokenLabel,tokenValue,copyButton
+    );
+
+    el("orderResult").scrollIntoView({
+      behavior:"smooth",
+      block:"start"
+    });
+
+    showMessage("checkoutMessage","");
+
+  }catch(error){
+    console.error("Order error:",error);
+    showMessage(
+      "checkoutMessage",
+      "ثبت سفارش با خطا روبه‌رو شد: " + error.message,
+      "error"
+    );
+  }finally{
+    submitting = false;
+    button.disabled = false;
+    button.textContent = "ثبت نهایی سفارش";
+  }
+});
+
+/* وضعیت سفارش */
+function orderStatusText(status){
+  const statuses = {
+    pending:"در انتظار بررسی فروشنده",
+    confirmed:"تأیید شده",
+    processing:"در حال آماده‌سازی",
+    ready_for_pickup:"آماده تحویل حضوری",
+    shipped:"ارسال شده",
+    delivered:"تحویل داده شده",
+    cancelled:"لغو شده"
+  };
+  return statuses[status] || status || "نامشخص";
+}
+
+function paymentStatusText(status){
+  const statuses = {
+    pending:"در انتظار پرداخت",
+    submitted:"رسید پرداخت ارسال شده و در انتظار بررسی",
+    paid:"پرداخت تأیید شده",
+    rejected:"پرداخت رد شده"
+  };
+  return statuses[status] || status || "نامشخص";
+}
+
+/* پیگیری سفارش با کد رهگیری */
+async function trackOrder(){
+  if(trackingBusy) return;
+
+  const token = el("trackingInput").value.trim();
+
+  if(!token){
+    showMessage("trackingResult","کد رهگیری را وارد کنید.","error");
+    return;
+  }
+
+  trackingBusy = true;
+  el("trackButton").disabled = true;
+  el("trackButton").textContent = "در حال بررسی...";
+
+  showMessage("trackingResult","در حال دریافت وضعیت سفارش...");
+
+  try{
+    const data = await rpc("get_guest_order_status",{
+      p_tracking_token:token
+    });
+
+    const order = Array.isArray(data) ? data[0] : data;
+
+    const resultBox = el("trackingResult");
+    resultBox.replaceChildren();
+
+    if(!order){
+      showMessage(
+        "trackingResult",
+        "سفارشی با این کد رهگیری پیدا نشد.",
+        "error"
+      );
+      return;
+    }
+
+    const card = document.createElement("div");
+    card.className = "result";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "وضعیت سفارش";
+
+    const fields = [
+      ["نام مشتری",order.customer_name || "-"],
+      ["مبلغ سفارش",price(order.final_amount) + " تومان"],
+      ["وضعیت سفارش",orderStatusText(order.order_status)],
+      ["وضعیت پرداخت",paymentStatusText(order.payment_status)],
+      ["تاریخ ثبت",order.created_at || "-"]
+    ];
+
+    card.appendChild(heading);
+
+    fields.forEach(([label,value]) => {
+      const p = document.createElement("p");
+      p.textContent = label + ": " + value;
+      card.appendChild(p);
+    });
+
+    resultBox.appendChild(card);
+
+  }catch(error){
+    console.error("Tracking error:",error);
+    showMessage(
+      "trackingResult",
+      "خطا در پیگیری سفارش: " + error.message,
+      "error"
+    );
+  }finally{
+    trackingBusy = false;
+    el("trackButton").disabled = false;
+    el("trackButton").textContent = "پیگیری سفارش";
+  }
+}
+
+el("trackButton").addEventListener("click",trackOrder);
+
+/* شروع برنامه */
+loadCart();
+updateCart();
+loadStore();
+</script>
+</body>
+</html>
