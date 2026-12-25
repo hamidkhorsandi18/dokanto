@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#14243d">
+<title>فروشگاه دکانتو</title>
+
+<style>
+:root{
+  --navy:#14243d;
+  --navy2:#203957;
+  --gold:#c69b45;
+  --gold-light:#f5e8c9;
+  --bg:#f7f7f5;
+  --white:#fff;
+  --text:#252a32;
+  --muted:#777f89;
+  --border:#e9e8e3;
+  --green:#218653;
+  --red:#c34444;
+  --shadow:0 8px 28px rgba(20,36,61,.07);
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+
+body{
+  font-family:Tahoma,Arial,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  line-height:1.9;
+}
+
+button,input,textarea{font-family:inherit}
+button{cursor:pointer}
+
+.header{
+  background:var(--navy);
+  color:white;
+  padding:15px 5%;
+  position:sticky;
+  top:0;
+  z-index:20;
+  box-shadow:0 3px 15px #0002;
+}
+
+.header-inner{
+  max-width:1250px;
+  margin:auto;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+}
+
+.logo{
+  font-size:23px;
+  font-weight:bold;
+  letter-spacing:.5px;
+}
+
+.logo span{color:#e5bd70}
+
+.cart-button{
+  background:var(--gold);
+  color:#17243a;
+  border:0;
+  padding:9px 16px;
+  border-radius:10px;
+  font-weight:bold;
+  font-size:14px;
+}
+
+.hero{
+  background:linear-gradient(120deg,#14243d,#294766);
+  color:white;
+  padding:45px 18px;
+  text-align:center;
+  border-bottom:4px solid var(--gold);
+}
+
+.hero-inner{max-width:850px;margin:auto}
+
+.hero h1{
+  font-size:27px;
+  margin-bottom:8px;
+}
+
+.hero p{color:#e2e7ed;font-size:14px}
+
+.hero-line{
+  width:65px;
+  height:3px;
+  background:var(--gold);
+  margin:16px auto 0;
+  border-radius:5px;
+}
+
+.container{
+  width:92%;
+  max-width:1200px;
+  margin:28px auto;
+}
+
+.notice{
+  background:#fff9eb;
+  border:1px solid #f0dfb7;
+  color:#73551e;
+  padding:12px 15px;
+  border-radius:12px;
+  font-size:13px;
+  margin-bottom:22px;
+}
+
+.section-title{
+  font-size:20px;
+  color:var(--navy);
+  margin:25px 0 15px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+
+.section-title:before{
+  content:"";
+  width:5px;
+  height:25px;
+  background:var(--gold);
+  border-radius:5px;
+}
+
+.search-box{margin:20px 0}
+
+input,textarea{
+  width:100%;
+  padding:13px;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:white;
+  font-size:14px;
+  outline:none;
+  margin:6px 0 12px;
+}
+
+input:focus,textarea:focus{
+  border-color:var(--gold);
+  box-shadow:0 0 0 3px #c69b4520;
+}
+
+textarea{min-height:95px;resize:vertical}
+
+.products{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:18px;
+  padding-bottom:30px;
+}
+
+.product{
+  background:white;
+  border:1px solid var(--border);
+  border-radius:15px;
+  overflow:hidden;
+  box-shadow:var(--shadow);
+  transition:transform .2s;
+}
+
+.product:hover{transform:translateY(-3px)}
+
+.product-image{
+  width:100%;
+  height:190px;
+  object-fit:cover;
+  background:#f0f0ed;
+  display:block;
+}
+
+.product-info{padding:14px}
+
+.product h3{
+  font-size:15px;
+  color:var(--navy);
+  margin-bottom:5px;
+}
+
+.description{
+  font-size:12px;
+  color:var(--muted);
+  min-height:43px;
+  overflow-wrap:anywhere;
+}
+
+.price{
+  color:var(--navy);
+  font-size:17px;
+  font-weight:bold;
+  margin:10px 0;
+}
+
+.old-price{
+  color:#999;
+  text-decoration:line-through;
+  font-size:12px;
+  margin-right:5px;
+}
+
+.discount-label{
+  display:inline-block;
+  background:#fce9e5;
+  color:#b33d30;
+  font-size:11px;
+  padding:2px 8px;
+  border-radius:6px;
+  margin-bottom:5px;
+}
+
+.stock-label{
+  font-size:11px;
+  color:var(--muted);
+  margin-bottom:9px;
+}
+
+.add-button{
+  width:100%;
+  background:var(--navy);
+  color:white;
+  border:0;
+  border-radius:9px;
+  padding:10px;
+  font-size:13px;
+  transition:.2s;
+}
+
+.add-button:hover{background:var(--gold);color:var(--navy)}
+.add-button:disabled{background:#aaa;cursor:not-allowed}
+
+.panel{
+  background:white;
+  border:1px solid var(--border);
+  border-radius:15px;
+  padding:20px;
+  margin:20px 0;
+  box-shadow:var(--shadow);
+}
+
+.panel[hidden]{display:none}
+
+.panel h2{
+  color:var(--navy);
+  font-size:19px;
+  margin-bottom:12px;
+}
+
+.primary-button{
+  background:var(--gold);
+  color:var(--navy);
+  border:0;
+  border-radius:9px;
+  padding:11px 19px;
+  font-weight:bold;
+  font-size:14px;
+}
+
+.primary-button:disabled{
+  opacity:.5;
+  cursor:not-allowed;
+}
+
+.secondary-button{
+  background:#edf0f4;
+  color:var(--navy);
+  border:0;
+  border-radius:8px;
+  padding:8px 13px;
+}
+
+.cart-item{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  padding:13px 0;
+  border-bottom:1px solid var(--border);
+}
+
+.cart-item-name{font-weight:bold;font-size:14px}
+
+.quantity-controls{
+  display:flex;
+  align-items:center;
+  gap:7px;
+}
+
+.quantity-controls button{
+  width:30px;
+  height:30px;
+  border:0;
+  border-radius:7px;
+  background:#edf0f4;
+  color:var(--navy);
+  font-size:17px;
+}
+
+.quantity-controls .remove{
+  background:#fee9e9;
+  color:var(--red);
+  font-size:12px;
+  width:auto;
+  padding:0 8px;
+}
+
+.cart-total{
+  border-top:2px solid var(--border);
+  padding-top:14px;
+  margin:15px 0;
+  color:var(--navy);
+  font-weight:bold;
+  font-size:18px;
+}
+
+.form-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+}
+
+.form-group label{
+  font-size:13px;
+  color:#555;
+}
+
+.message{
+  text-align:center;
+  color:var(--muted);
+  padding:25px 10px;
+  font-size:14px;
+}
+
+.result{
+  background:#f5f8fc;
+  border:1px solid #e1e8f0;
+  padding:15px;
+  border-radius:11px;
+  margin-top:14px;
+  overflow-wrap:anywhere;
+}
+
+.success{color:var(--green);font-weight:bold}
+.error{color:var(--red);font-size:13px;margin-top:10px}
+.muted{color:var(--muted);font-size:12px}
+
+footer{
+  background:var(--navy);
+  color:#e4e8ed;
+  text-align:center;
+  padding:25px 15px;
+  margin-top:40px;
+  font-size:12px;
+  border-top:4px solid var(--gold);
+}
+
+@media(max-width:900px){
+  .products{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+@media(max-width:600px){
+  .header{padding:12px 4%}
+  .logo{font-size:19px}
+  .cart-button{padding:8px 11px;font-size:12px}
+  .hero{padding:32px 15px}
+  .hero h1{font-size:22px}
+  .container{width:93%;margin:20px auto}
+  .products{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .product-image{height:145px}
+  .product-info{padding:10px}
+  .product h3{font-size:13px}
+  .description{font-size:11px;min-height:40px}
+  .price{font-size:14px}
+  .form-grid{grid-template-columns:1fr}
+  .panel{padding:14px}
+  .cart-item{flex-wrap:wrap}
+}
+</style>
+</head>
+
+<body>
+
+<header class="header">
+  <div class="header-inner">
+    <div class="logo">DOKANTO <span>| دکانتو</span></div>
+    <button class="cart-button" id="cartButton">
+      سبد خرید <span id="cartCount">۰</span>
+    </button>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-inner">
+    <h1 id="storeName">به فروشگاه دکانتو خوش آمدید</h1>
+    <p id="storeDescription">محصولات فروشگاه را مشاهده و انتخاب کنید.</p>
+    <div class="hero-line"></div>
+  </div>
+</section>
+
+<main class="container">
+
+  <div class="notice">
+    به فروشگاه خوش آمدید. برای خرید نیازی به ثبت‌نام ندارید.
+  </div>
+
+  <section id="cartPanel" class="panel" hidden>
+    <h2>سبد خرید شما</h2>
+    <div id="cartItems" class="message">سبد خرید خالی است.</div>
+    <div class="cart-total">
+      جمع کل: <span id="cartTotal">۰</span> تومان
+    </div>
+    <button class="primary-button" id="checkoutStart">
+      ادامه و ثبت سفارش
+    </button>
+  </section>
+
+  <section id="checkoutPanel" class="panel" hidden>
+    <h2>اطلاعات ثبت سفارش</h2>
+
+    <form id="checkoutForm">
+      <div class="form-grid">
+
+        <div class="form-group">
+          <label for="customerName">نام و نام خانوادگی</label>
+          <input id="customerName" required maxlength="120"
+                 autocomplete="name" placeholder="نام شما">
+        </div>
+
+        <div class="form-group">
+          <label for="customerPhone">شماره موبایل</label>
+          <input id="customerPhone" required inputmode="tel"
+                 maxlength="20" autocomplete="tel"
+                 placeholder="شماره تماس">
+        </div>
+
+      </div>
+
+      <div class="form-group">
+        <label for="shippingAddress">آدرس کامل تحویل سفارش</label>
+        <textarea id="shippingAddress" required maxlength="1000"
+                  autocomplete="street-address"
+                  placeholder="استان، شهر، خیابان و پلاک"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label for="discountCode">کد تخفیف (اختیاری)</label>
+        <input id="discountCode" maxlength="80"
+               placeholder="در صورت داشتن کد تخفیف وارد کنید">
+      </div>
+
+      <button class="primary-button" id="submitOrder" type="submit">
+        ثبت نهایی سفارش
+      </button>
+
+      <div id="checkoutMessage"></div>
+    </form>
+  </section>
+
+  <section id="orderResult" class="panel" hidden>
+    <h2>نتیجه ثبت سفارش</h2>
+    <div id="orderResultText"></div>
+  </section>
+
+  <section class="panel">
+    <h2>پیگیری سفارش</h2>
+    <p class="muted">کد رهگیری سفارش خود را وارد کنید.</p>
+
+    <input id="trackingInput" placeholder="کد رهگیری سفارش">
+
+    <button class="primary-button" id="trackButton">
+      پیگیری سفارش
+    </button>
+
+    <div id="trackingResult"></div>
+  </section>
+
+  <div class="search-box">
+    <input id="searchInput" type="search"
+           placeholder="جست‌وجوی نام محصول...">
+  </div>
+
+  <h2 class="section-title">محصولات فروشگاه</h2>
+
+  <div id="products" class="products">
+    <div class="message">در حال دریافت محصولات...</div>
+  </div>
+
+</main>
+
+<footer>
+  <p>طراحی و توسعه توسط حمیدرضا خرسندی شکیب</p>
+  <p>DOKANTO | دکانتو</p>
+</footer>
+
+<script>
+"use strict";
+
+const API = "https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
+
+// کلید عمومی قبلی پروژه را اینجا قرار بده.
+const API_KEY = "baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
+
+const params = new URLSearchParams(location.search);
+const storeId = params.get("store_id");
+
+let allProducts = [];
+let cartItems = {};
+let submitting = false;
+let trackingBusy = false;
+
+const storageKey = "dokanto_cart_" + (storeId || "default");
+
+const el = id => document.getElementById(id);
+
+function esc(value){
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#039;"
+  })[c]);
+}
+
+function price(value){
+  return Number(value || 0).toLocaleString("fa-IR");
+}
+
+function finalPrice(product){
+  const original = Number(product.price || 0);
+  const discounted = Number(product.discount_price || 0);
+
+  return discounted > 0 && discounted < original
+    ? discounted
+    : original;
+}
+
+function headers(){
+  return {
+    "apikey": API_KEY,
+    "Content-Type": "application/json"
+  };
+}
+
+async function readResponse(response){
+  const text = await response.text();
+  let data = null;
+
+  try{
+    data = text ? JSON.parse(text) : null;
+  }catch(error){
+    data = text;
+  }
+
+  if(!response.ok){
+    let message = "خطای سرور " + response.status;
+
+    if(data && typeof data === "object"){
+      message = data.message || data.details ||
+                data.hint || data.error || message;
+    }else if(typeof data === "string" && data.trim()){
+      message = data;
+    }
+
+    throw new Error(message);
+  }
+
+  return data;
+}
+
+async function rpc(name, body){
+  const response = await fetch(
+    API + "/rest/v1/rpc/" + name,
+    {
+      method:"POST",
+      headers:headers(),
+      body:JSON.stringify(body)
+    }
+  );
+
+  return readResponse(response);
+}
+
+function loadCart(){
+  try{
+    cartItems = JSON.parse(
+      localStorage.getItem(storageKey) || "{}"
+    ) || {};
+  }catch(error){
+    cartItems = {};
+  }
+}
+
+function saveCart(){
+  try{
+    localStorage.setItem(storageKey, JSON.stringify(cartItems));
+  }catch(error){
+    console.error("Cart storage error:", error);
+  }
+}
+
+function countCart(){
+  return Object.values(cartItems).reduce(
+    (sum,item) => sum + Number(item.quantity || 0), 0
+  );
+}
+
+async function loadStore(){
+  try{
+    const url = API +
+      "/rest/v1/public_stores?select=id,name,description,is_active" +
+      "&id=eq." + encodeURIComponent(storeId) +
+      "&is_active=eq.true";
+
+    const response = await fetch(url, {headers:headers()});
+    const stores = await readResponse(response);
+
+    if(!Array.isArray(stores) || !stores.length){
+      el("storeName").textContent = "فروشگاه پیدا نشد";
+      el("storeDescription").textContent =
+        "فروشگاه وجود ندارد یا غیرفعال است.";
+
+      el("products").innerHTML =
+        '<div class="message">فروشگاه پیدا نشد یا غیرفعال است.</div>';
+
+      return;
+    }
+
+    el("storeName").textContent =
+      stores[0].name || "فروشگاه دکانتو";
+
+    el("storeDescription").textContent =
+      stores[0].description || "به فروشگاه ما خوش آمدید";
+
+    await loadProducts();
+
+  }catch(error){
+    showError("products", "خطای اتصال فروشگاه: " + error.message);
+    console.error(error);
+  }
+}
+
+async function loadProducts(){
+  try{
+    const url = API +
+      "/rest/v1/products?select=id,name,description,price,stock,image_url,discount_percent,discount_price,store_id" +
+      "&store_id=eq." + encodeURIComponent(storeId) +
+      "&is_active=eq.true";
+
+    const response = await fetch(url, {headers:headers()});
+    const data = await readResponse(response);
+
+    if(!Array.isArray(data)){
+      throw new Error("پاسخ محصولات معتبر نیست.");
+    }
+
+    allProducts = data;
+
+    showProducts(allProducts);
+    updateCart();
+
+  }catch(error){
+    showError("products", "خطای دریافت محصولات: " + error.message);
+    console.error(error);
+  }
+}
+
+function showError(id, message){
+  el(id).innerHTML =
+    '<div class="message">' + esc(message) + '</div>';
+}
+
+function showProducts(list){
+  if(!list.length){
+    el("products").innerHTML =
+      '<div class="message">محصولی پیدا نشد.</div>';
+    return;
+  }
+
+  el("products").innerHTML = list.map(product => {
+    const stock = Number(product.stock || 0);
+    const original = Number(product.price || 0);
+    const discounted = Number(product.discount_price || 0);
+    const hasDiscount = discounted > 0 && discounted < original;
+
+    const image = /^https?:\/\//i.test(product.image_url || "")
+      ? esc(product.image_url)
+      : "https://placehold.co/500x400?text=Dokanto";
+
+    return `
+      <article class="product">
+        <img class="product-image"
+             src="${image}"
+             alt="${esc(product.name)}"
+             loading="lazy"
+             onerror="this.onerror=null;this.src='https://placehold.co/500x400?text=Dokanto'">
+
+        <div class="product-info">
+          ${hasDiscount
+            ? '<span class="discount-label">تخفیف ویژه</span>'
+            : ''}
+
+          <h3>${esc(product.name)}</h3>
+
+          <p class="description">
+            ${esc(product.description || "بدون توضیحات")}
+          </p>
+
+          <div class="price">
+            ${price(finalPrice(product))} تومان
+            ${hasDiscount
+              ? `<span class="old-price">${price(original)}</span>`
+              : ''}
+          </div>
+
+          <div class="stock-label">
+            ${stock > 0 ? "موجود در فروشگاه" : "ناموجود"}
+          </div>
+
+          <button class="add-button"
+                  data-add="${esc(product.id)}"
+                  ${stock <= 0 ? "disabled" : ""}>
+            ${stock <= 0 ? "ناموجود" : "افزودن به سبد خرید"}
+          </button>
+        </div>
+      </article>
+    `;
+  }).join("");
+}
+
+function addCart(id){
+  const product = allProducts.find(
+    item => String(item.id) === String(id)
+  );
+
+  if(!product) return;
+
+  const quantity = Number(cartItems[id]?.quantity || 0);
+  const stock = Number(product.stock || 0);
+
+  if(quantity >= stock){
+    alert("موجودی محصول کافی نیست.");
+    return;
+  }
+
+  cartItems[id] = {quantity:quantity + 1};
+
+  saveCart();
+  updateCart();
+}
+
+function changeQty(id, change){
+  const product = allProducts.find(
+    item => String(item.id) === String(id)
+  );
+
+  if(!product || !cartItems[id]) return;
+
+  const next = Number(cartItems[id].quantity) + change;
+
+  if(next <= 0){
+    delete cartItems[id];
+  }else if(next <= Number(product.stock || 0)){
+    cartItems[id].quantity = next;
+  }else{
+    alert("موجودی محصول کافی نیست.");
+    return;
+  }
+
+  saveCart();
+  updateCart();
+}
+
+function removeCart(id){
+  delete cartItems[id];
+  saveCart();
+  updateCart();
+}
+
+function updateCart(){
+  el("cartCount").textContent = price(countCart());
+
+  let total = 0;
+  const ids = Object.keys(cartItems);
+
+  if(!ids.length){
+    el("cartItems").innerHTML =
+      '<div class="message">سبد خرید خالی است.</div>';
+
+    el("cartTotal").textContent = "۰";
+    return;
+  }
+
+  el("cartItems").innerHTML = ids.map(id => {
+    const product = allProducts.find(
+      item => String(item.id) === String(id)
+    );
+
+    if(!product) return "";
+
+    const quantity = Number(cartItems[id].quantity || 0);
+    const sum = finalPrice(product) * quantity;
+
+    total += sum;
+
+    return `
+      <div class="cart-item">
+        <div>
+          <div class="cart-item-name">${esc(product.name)}</div>
+          <div class="muted">${price(sum)} تومان</div>
+        </div>
+
+        <div class="quantity-controls">
+          <button data-change="${esc(id)}" data-value="1">+</button>
+          <span>${price(quantity)}</span>
+          <button data-change="${esc(id)}" data-value="-1">−</button>
+          <button class="remove"
+                  data-remove="${esc(id)}">حذف</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  el("cartTotal").textContent = price(total);
+}
+
+function toggleCart(){
+  el("cartPanel").hidden = !el("cartPanel").hidden;
+
+  if(!el("cartPanel").hidden){
+    el("cartPanel").scrollIntoView({behavior:"smooth"});
+  }
+}
+
+function showCheckout(){
+  if(!countCart()){
+    alert("سبد خرید خالی است.");
+    return;
+  }
+
+  el("checkoutPanel").hidden = false;
+  el("checkoutPanel").scrollIntoView({behavior:"smooth"});
+}
+
+function copyTracking(){
+  const token = window.lastTrackingToken;
+  if(!token) return;
+
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(token)
+      .then(() => alert("کد رهگیری کپی شد."))
+      .catch(() => alert("کد را دستی کپی کنید."));
+  }else{
+    alert("کد رهگیری را دستی کپی کنید.");
+  }
+}
+
+el("checkoutForm").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  if(submitting) return;
+
+  if(!storeId){
+    alert("شناسه فروشگاه معتبر نیست.");
+    return;
+  }
+
+  if(!countCart()){
+    alert("سبد خرید خالی است.");
+    return;
+  }
+
+  const items = Object.entries(cartItems).map(([id,item]) => ({
+    product_id:id,
+    quantity:Number(item.quantity)
+  }));
+
+  const button = el("submitOrder");
+
+  submitting = true;
+  button.disabled = true;
+  button.textContent = "در حال ثبت سفارش...";
+  el("checkoutMessage").textContent = "";
+
+  try{
+    const result = await rpc("create_guest_order_v2", {
+      p_store_id:storeId,
+      p_customer_name:el("customerName").value.trim(),
+      p_customer_phone:el("customerPhone").value.trim(),
+      p_shipping_address:el("shippingAddress").value.trim(),
+      p_items:items,
+      p_discount_code:el("discountCode").value.trim() || null
+    });
+
+    let token = result;
+
+    if(Array.isArray(result)){
+      token = result[0];
+    }
+
+    if(token && typeof token === "object"){
+      token = token.create_guest_order_v2 ||
+              token.tracking_token ||
+              token.id;
+    }
+
+    if(typeof token !== "string" || !token){
+      throw new Error("پاسخ معتبر از سرور دریافت نشد.");
+    }
+
+    window.lastTrackingToken = token;
+
+    el("orderResult").hidden = false;
+
+    el("orderResultText").innerHTML = `
+      <div class="result">
+        <p class="success">سفارش با موفقیت ثبت شد.</p>
+        <p>کد رهگیری سفارش شما:</p>
+        <p><b>${esc(token)}</b></p>
+        <button class="primary-button"
+                type="button"
+                id="copyTrackingButton">
+          کپی کد رهگیری
+        </button>
+      </div>
+    `;
+
+    el("copyTrackingButton").addEventListener("click", copyTracking);
+
+    el("trackingInput").value = token;
+
+    cartItems = {};
+    saveCart();
+    updateCart();
+
+    el("checkoutForm").reset();
+
+    el("orderResult").scrollIntoView({behavior:"smooth"});
+
+  }catch(error){
+    el("checkoutMessage").innerHTML =
+      '<p class="error">ثبت سفارش انجام نشد: ' +
+      esc(error.message) + '</p>';
+
+    console.error("Order error:", error);
+
+  }finally{
+    submitting = false;
+    button.disabled = false;
+    button.textContent = "ثبت نهایی سفارش";
+  }
+});
+
+async function trackOrder(){
+  if(trackingBusy) return;
+
+  const token = el("trackingInput").value.trim();
+
+  if(!token){
+    el("trackingResult").innerHTML =
+      '<p class="error">کد رهگیری را وارد کنید.</p>';
+    return;
+  }
+
+  trackingBusy = true;
+
+  const button = el("trackButton");
+  button.disabled = true;
+  button.textContent = "در حال بررسی...";
+
+  el("trackingResult").textContent = "در حال بررسی سفارش...";
+
+  try{
+    const data = await rpc("get_guest_order_status", {
+      p_tracking_token:token
+    });
+
+    const row = Array.isArray(data) ? data[0] : data;
+
+    if(!row || !row.customer_name){
+      el("trackingResult").innerHTML =
+        '<p class="error">سفارشی با این کد پیدا نشد.</p>';
+      return;
+    }
+
+    const orderStatus = {
+      pending:"در انتظار بررسی",
+      confirmed:"تأیید شده",
+      processing:"در حال آماده‌سازی",
+      ready_for_pickup:"آماده تحویل حضوری",
+      shipped:"ارسال شده",
+      delivered:"تحویل شده",
+      cancelled:"لغو شده"
+    };
+
+    const paymentStatus = {
+      pending:"در انتظار پرداخت",
+      submitted:"رسید پرداخت ارسال شده؛ در انتظار بررسی",
+      paid:"پرداخت تأیید شده",
+      rejected:"پرداخت رد شده"
+    };
+
+    el("trackingResult").innerHTML = `
+      <div class="result">
+        <p><b>نام مشتری:</b> ${esc(row.customer_name)}</p>
+        <p><b>مبلغ سفارش:</b> ${price(row.total_amount)} تومان</p>
+        <p><b>تخفیف:</b> ${price(row.discount_amount)} تومان</p>
+        <p><b>مبلغ نهایی:</b> ${price(row.final_amount)} تومان</p>
+        <p><b>وضعیت سفارش:</b>
+          ${esc(orderStatus[row.order_status] || row.order_status || "نامشخص")}
+        </p>
+        <p><b>وضعیت پرداخت:</b>
+          ${esc(paymentStatus[row.payment_status] || row.payment_status || "نامشخص")}
+        </p>
+        <p><b>تاریخ ثبت:</b> ${esc(row.created_at || "نامشخص")}</p>
+      </div>
+    `;
+
+  }catch(error){
+    el("trackingResult").innerHTML =
+      '<p class="error">خطا در پیگیری سفارش: ' +
+      esc(error.message) + '</p>';
+
+    console.error("Tracking error:", error);
+
+  }finally{
+    trackingBusy = false;
+    button.disabled = false;
+    button.textContent = "پیگیری سفارش";
+  }
+}
+
+el("products").addEventListener("click", event => {
+  const button = event.target.closest("[data-add]");
+  if(button) addCart(button.dataset.add);
+});
+
+el("cartItems").addEventListener("click", event => {
+  const change = event.target.closest("[data-change]");
+  const remove = event.target.closest("[data-remove]");
+
+  if(change){
+    changeQty(change.dataset.change, Number(change.dataset.value));
+  }
+
+  if(remove){
+    removeCart(remove.dataset.remove);
+  }
+});
+
+el("cartButton").addEventListener("click", toggleCart);
+el("checkoutStart").addEventListener("click", showCheckout);
+el("trackButton").addEventListener("click", trackOrder);
+
+el("searchInput").addEventListener("input", event => {
+  const query = event.target.value.trim().toLowerCase();
+
+  showProducts(
+    allProducts.filter(product =>
+      String(product.name || "").toLowerCase().includes(query)
+    )
+  );
+});
+
+if(!storeId){
+  el("storeName").textContent = "به دکانتو خوش آمدید";
+  el("products").innerHTML =
+    '<div class="message">شناسه فروشگاه در لینک وجود ندارد.</div>';
+}else{
+  loadCart();
+  updateCart();
+  loadStore();
+}
+</script>
+
+</body>
+</html>
