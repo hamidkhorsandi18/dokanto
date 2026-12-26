@@ -1396,7 +1396,8 @@ el("checkoutForm").addEventListener("submit",async function(e){
     }
 
     if(token&&typeof token==="object"){
-      token=token.create_guest_order_v4||
+      token=token.create_guest_order_v5||
+        token.create_guest_order_v4||
         token.tracking_token||
         token.id;
     }
