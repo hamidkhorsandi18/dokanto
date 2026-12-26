@@ -972,7 +972,9 @@ async function loadProducts(){
       "&store_id=eq."+encodeURIComponent(storeId)+
       "&is_active=eq.true";
 
-    const r=await fetch(url,{headers:headers()});
+    // Public product catalog is readable by the anon role.
+    // Keep the guest JWT for cart/order RPCs, but do not send it on this public read.
+    const r=await fetch(url,{headers:{"apikey":API_KEY}});
     const data=await readResponse(r);
 
     if(!Array.isArray(data)){
