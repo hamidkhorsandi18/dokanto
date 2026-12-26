@@ -350,3 +350,10 @@ COMMENT ON FUNCTION public.create_guest_order_v5(uuid,text,text,text,text,jsonb,
 IS 'Guest checkout with idempotency and delivery/store-pickup validation.';
 COMMENT ON FUNCTION public.get_guest_order_status_v2(uuid)
 IS 'Guest order status including fulfillment method.';
+
+-- Expose only the store-pickup availability flag needed by the public checkout.
+CREATE OR REPLACE VIEW public.public_stores AS
+SELECT id, name, description, logo_url, is_active, accepts_store_pickup
+FROM public.stores;
+
+GRANT SELECT ON public.public_stores TO anon;
