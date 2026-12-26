@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101d32">
+<title>پنل فروشنده | دکانتو</title>
+<style>
+:root{--navy:#101d32;--navy2:#1b304d;--gold:#d8aa4b;--bg:#f4f6fa;--white:#fff;--text:#263449;--muted:#788394;--line:#e6eaf0;--green:#21845b;--red:#bd4848}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif;line-height:1.8}button,input,textarea,select{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--navy);color:#fff}button.gold{background:var(--gold);color:#172238}button.light{background:#edf1f6;color:var(--navy)}button.danger{background:#fff0f0;color:var(--red)}button:disabled{opacity:.5;cursor:not-allowed}input,textarea,select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:#fff;color:var(--text);margin:4px 0 12px}label{font-size:13px;font-weight:bold}.hidden{display:none!important}.top{background:var(--navy);color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:5}.brand{font-weight:900;color:var(--gold);font-size:21px}.wrap{max-width:1100px;margin:22px auto;padding:0 14px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 7px 24px #101d3209}.login{max-width:430px;margin:8vh auto}.login h1{margin-top:0;color:var(--navy)}.muted{color:var(--muted);font-size:13px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.stat{background:#f7f8fb;border-radius:12px;padding:14px}.stat b{font-size:22px;display:block;color:var(--navy)}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}.tabs button.active{background:var(--gold);color:#172238}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.item{border:1px solid var(--line);border-radius:12px;padding:13px;margin:9px 0}.item h3{margin:0 0 4px;font-size:16px}.item-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.badge{font-size:12px;background:#eef2f7;color:#34445b;border-radius:20px;padding:3px 9px}.badge.green{background:#e8f6ef;color:var(--green)}.badge.red{background:#fff0f0;color:var(--red)}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.notice{padding:10px 12px;border-radius:10px;background:#fff7e7;color:#76541b;margin:10px 0;font-size:13px}.msg{padding:10px;border-radius:9px;margin:10px 0;font-size:13px}.err{background:#fff0f0;color:var(--red)}.ok{background:#e8f6ef;color:var(--green)}footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
+@media(max-width:650px){.grid{grid-template-columns:1fr 1fr}.wrap{margin:14px auto}.panel{padding:14px}.formgrid{grid-template-columns:1fr}.top{padding:11px 13px}.brand{font-size:18px}}
+</style>
+</head>
+<body>
+<header class="top"><div><div class="brand">DOKANTO | دکانتو</div><small>پنل مدیریت فروشگاه</small></div><button id="logoutBtn" class="light hidden" onclick="logout()">خروج</button></header>
+<main class="wrap">
+<section id="loginView" class="panel login">
+<h1>ورود فروشنده</h1><p class="muted">با شماره موبایل یا ایمیل و رمز عبور حساب فروشندگی وارد شوید.</p>
+<form id="loginForm">
+<label>ایمیل یا شماره موبایل</label><input id="loginId" autocomplete="username" required placeholder="ایمیل یا شماره موبایل">
+<label>رمز عبور</label><input id="password" type="password" autocomplete="current-password" required>
+<button class="gold" style="width:100%;margin-top:8px">ورود به پنل</button>
+</form><div id="loginMsg"></div>
+<div class="notice">این پنل فقط اطلاعات فروشگاه‌هایی را نشان می‌دهد که به حساب واردشده تعلق دارند.</div>
+</section>
+<section id="appView" class="hidden">
+<div class="panel">
+<div class="row"><div><h2 style="margin:0">داشبورد فروشنده</h2><div class="muted" id="userLabel"></div></div><button class="light" onclick="loadAll()">به‌روزرسانی</button></div>
+<label for="storeSelect">انتخاب فروشگاه</label><select id="storeSelect" onchange="selectStore()"></select>
+<div id="storeInfo" class="muted"></div>
+</div>
+<div class="grid">
+<div class="stat"><span class="muted">تعداد کالاها</span><b id="productCount">۰</b></div>
+<div class="stat"><span class="muted">کل سفارش‌ها</span><b id="orderCount">۰</b></div>
+<div class="stat"><span class="muted">سفارش‌های در انتظار</span><b id="pendingCount">۰</b></div>
+</div>
+<nav class="tabs">
+<button class="active" data-tab="products" onclick="showTab('products')">کالاها</button>
+<button data-tab="orders" onclick="showTab('orders')">سفارش‌ها</button>
+<button data-tab="add" onclick="showTab('add')">افزودن کالا</button>
+</nav>
+<section id="productsTab" class="panel"><div class="row"><h2>مدیریت کالاها</h2><button class="gold" onclick="showTab('add')">＋ کالای جدید</button></div><div id="productsList" class="muted">در حال دریافت کالاها…</div></section>
+<section id="ordersTab" class="panel hidden"><h2>سفارش‌های فروشگاه</h2><div id="ordersList" class="muted">در حال دریافت سفارش‌ها…</div></section>
+<section id="addTab" class="panel hidden"><h2>افزودن کالای جدید</h2><form id="productForm">
+<div class="formgrid"><div><label>نام کالا</label><input id="pName" required maxlength="120"></div><div><label>قیمت (تومان)</label><input id="pPrice" type="number" min="1" required></div><div><label>موجودی</label><input id="pStock" type="number" min="0" value="0" required></div><div><label>درصد تخفیف (اختیاری)</label><input id="pDiscount" type="number" min="0" max="100" value="0"></div></div>
+<label>توضیحات</label><textarea id="pDescription" rows="3"></textarea>
+<label>نشانی تصویر (فعلاً اختیاری)</label><input id="pImage" type="url" placeholder="مرحله بعد: انتخاب عکس از گالری و دوربین">
+<button class="gold">ذخیره کالا</button><div id="productMsg"></div></form></section>
+</section>
+</main>
+<footer>طراحی و توسعه توسط حمیدرضا خرسندی شکیب | DOKANTO</footer>
+<script>
+const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
+const KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
+let session=null,stores=[],storeId=null,products=[],orders=[];
+const $=id=>document.getElementById(id);
+function headers(extra={}){return {apikey:KEY,Authorization:"Bearer "+(session?.access_token||KEY),"Content-Type":"application/json",...extra}}
+async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{...headers(),...(options.headers||{})}});const t=await r.text();let data;try{data=t?JSON.parse(t):null}catch{data=t}if(!r.ok)throw new Error(data?.message||data?.msg||data?.hint||("خطای سرور: "+r.status));return data}
+function message(id,text,type="err"){ $(id).innerHTML='<div class="msg '+type+'">'+escapeHtml(text)+'</div>'}
+function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function login(e){e.preventDefault();$("loginMsg").innerHTML="";const identity=$("loginId").value.trim(),password=$("password").value;try{let body;if(identity.includes("@"))body={email:identity,password};else body={phone:identity,password};const data=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify(body)});if(!data?.access_token)throw new Error("ورود انجام نشد؛ اطلاعات را بررسی کنید.");session=data;sessionStorage.setItem("dokanto_seller_session",JSON.stringify(data));await enterApp()}catch(err){message("loginMsg",err.message)}}
+async function restore(){try{const raw=sessionStorage.getItem("dokanto_seller_session");if(raw){session=JSON.parse(raw);await enterApp()}}catch(e){logout()}}
+async function enterApp(){const u=await request("/auth/v1/user");$("userLabel").textContent=u.email||u.phone||"حساب فروشنده";$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");await loadStores()}
+function logout(){session=null;sessionStorage.removeItem("dokanto_seller_session");$("appView").classList.add("hidden");$("logoutBtn").classList.add("hidden");$("loginView").classList.remove("hidden")}
+async function loadStores(){stores=await request("/rest/v1/stores?select=id,name,description,is_active,accepts_store_pickup&is_active=eq.true&order=created_at.desc");if(!Array.isArray(stores)||!stores.length){storeId=null;$("storeSelect").innerHTML='<option value="">فروشگاه فعال برای این حساب پیدا نشد</option>';$("storeInfo").textContent="برای ثبت کالا ابتدا یک فروشگاه فعال لازم است.";return}const preferred="6d28c532-3cb8-4593-867a-f7629b9e3eb0";const previous=storeId;$("storeSelect").innerHTML=stores.map(s=>'<option value="'+s.id+'">'+escapeHtml(s.name||"فروشگاه بدون نام")+'</option>').join("");storeId=stores.some(s=>s.id===previous)?previous:(stores.some(s=>s.id===preferred)?preferred:stores[0].id);$("storeSelect").value=storeId;await loadAll()}
+async function selectStore(){storeId=$("storeSelect").value;await loadAll()}
+async function loadAll(){if(!storeId)return;try{const [p,o]=await Promise.all([request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),request("/rest/v1/orders?select=id,customer_name,customer_phone,final_amount,payment_status,order_status,fulfillment_method,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100")]);products=p||[];orders=o||[];const st=stores.find(x=>x.id===storeId);$("storeInfo").textContent=(st?.description||"")+" · "+(st?.accepts_store_pickup?"تحویل حضوری فعال":"تحویل حضوری غیرفعال");$("productCount").textContent=products.length;$("orderCount").textContent=orders.length;$("pendingCount").textContent=orders.filter(x=>x.order_status==="pending").length;renderProducts();renderOrders()}catch(e){$("productsList").textContent=e.message;$("ordersList").textContent=e.message}}
+function money(v){return Number(v||0).toLocaleString("fa-IR")+" تومان"}
+function renderProducts(){$("productsList").innerHTML=products.length?products.map(p=>'<article class="item"><div class="row"><h3>'+escapeHtml(p.name)+'</h3><span class="badge '+(p.is_active?"green":"red")+'">'+(p.is_active?"فعال":"غیرفعال")+'</span></div><div>'+money(p.price)+' · موجودی: '+Number(p.stock).toLocaleString("fa-IR")+'</div><div class="muted">'+escapeHtml(p.description||"بدون توضیحات")+'</div><div class="item-actions"><button class="light" onclick="toggleProduct(\''+p.id+'\','+(!p.is_active)+')">'+(p.is_active?"غیرفعال‌کردن":"فعال‌کردن")+'</button></div></article>').join(""):'هنوز کالایی ثبت نشده است.'}
+const statusFa={pending:"در انتظار بررسی",confirmed:"تأیید شده",processing:"در حال آماده‌سازی",ready_for_pickup:"آماده تحویل حضوری",shipped:"ارسال شده",delivered:"تحویل شده",cancelled:"لغو شده"};
+const paymentFa={pending:"پرداخت نشده",submitted:"رسید ارسال شده؛ در انتظار بررسی",paid:"پرداخت تأیید شده",rejected:"پرداخت رد شده"};
+function paymentLabel(value){const key=String(value??"").trim().toLowerCase();return paymentFa[key]||"وضعیت پرداخت نامشخص";}
+function renderOrders(){$("ordersList").innerHTML=orders.length?orders.map(o=>'<article class="item"><div class="row"><h3>سفارش '+escapeHtml(o.id.slice(0,8))+'</h3><span class="badge">'+escapeHtml(statusFa[o.order_status]||o.order_status)+'</span></div><div>'+escapeHtml(o.customer_name)+' · '+escapeHtml(o.customer_phone)+'</div><div>'+money(o.final_amount)+' · '+(o.fulfillment_method==="store_pickup"?"تحویل حضوری":"ارسال")+'</div><div class="muted">پرداخت: '+escapeHtml(paymentLabel(o.payment_status))+' · '+new Date(o.created_at).toLocaleString("fa-IR")+'</div><div class="item-actions">'+orderActions(o)+'</div></article>').join(""):'هنوز سفارشی ثبت نشده است.'}
+function orderActions(o){const opts={pending:[["confirmed","تأیید سفارش"],["cancelled","لغو"]],confirmed:[["processing","شروع آماده‌سازی"],["cancelled","لغو"]],processing:o.fulfillment_method==="store_pickup"?[["ready_for_pickup","آماده تحویل"],["cancelled","لغو"]]:[["shipped","ثبت ارسال"],["cancelled","لغو"]],ready_for_pickup:[["delivered","تحویل شد"],["cancelled","لغو"]],shipped:[["delivered","تحویل شد"]]};return (opts[o.order_status]||[]).map(x=>'<button class="'+(x[0]==="cancelled"?"danger":"light")+'" onclick="changeStatus(\''+o.id+'\',\''+x[0]+'\')">'+x[1]+'</button>').join("")}
+async function changeStatus(id,status){try{await request("/rest/v1/rpc/update_order_status",{method:"POST",body:JSON.stringify({p_order_id:id,p_new_status:status,p_reason:null})});await loadAll()}catch(e){alert(e.message)}}
+async function toggleProduct(id,active){try{await request("/rest/v1/products?id=eq."+id,{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({is_active:active})});await loadAll()}catch(e){alert(e.message)}}
+async function addProduct(e){e.preventDefault();$("productMsg").innerHTML="";try{const payload={store_id:storeId,name:$("pName").value.trim(),price:Number($("pPrice").value),stock:Number($("pStock").value),discount_percent:Number($("pDiscount").value||0),description:$("pDescription").value.trim()||null,image_url:$("pImage").value.trim()||null,is_active:true};await request("/rest/v1/products",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify(payload)});$("productForm").reset();$("pStock").value=0;$("pDiscount").value=0;message("productMsg","کالا با موفقیت ثبت شد.","ok");await loadAll();showTab("products")}catch(e){message("productMsg",e.message)}}
+function showTab(tab){["products","orders","add"].forEach(x=>$(x+"Tab").classList.toggle("hidden",x!==tab));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab))}
+$("loginForm").addEventListener("submit",login);$("productForm").addEventListener("submit",addProduct);restore();
+</script>
+</body></html>
