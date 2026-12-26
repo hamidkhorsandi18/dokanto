@@ -566,6 +566,14 @@ footer strong{color:var(--gold-light)}
     <p style="font-size:12px;color:#788394">کد رهگیری سفارش خود را وارد کنید.</p>
     <input id="trackingInput" placeholder="کد رهگیری سفارش">
     <button class="btn" id="trackButton" onclick="trackOrder()">پیگیری سفارش</button>
+    <button class="btn gold" type="button" onclick="toggleRecovery()">بازیابی کد رهگیری</button>
+    <div id="recoveryPanel" hidden style="margin-top:12px;padding:12px;border:1px solid #e6d8b8;border-radius:12px">
+      <p style="font-size:12px;color:#788394">شماره موبایلی را وارد کنید که هنگام ثبت سفارش استفاده کرده‌اید.</p>
+      <input id="recoveryPhone" type="tel" inputmode="numeric" placeholder="شماره موبایل مشتری">
+      <button class="btn" type="button" onclick="recoverTrackingCodes()">بازیابی کد رهگیری</button>
+      <div id="recoveryResult" aria-live="polite"></div>
+      <p style="font-size:11px;color:#788394">در این نسخه، سفارش‌هایی بازیابی می‌شوند که روی همین مرورگر ثبت شده و اطلاعاتشان ذخیره شده باشد.</p>
+    </div>
     <div id="trackingResult"></div>
   </section>
 
@@ -1323,6 +1331,7 @@ el("checkoutForm").addEventListener("submit",async function(e){
     }
 
     window.lastTrackingToken=token;
+    saveRecoverableOrder(customerPhone,token);
     clearOrderRequest();
 
     el("orderResult").hidden=false;
@@ -1390,6 +1399,67 @@ function copyTracking(){
   }else{
     alert("امکان کپی خودکار وجود ندارد؛ کد را دستی انتخاب کنید.");
   }
+}
+
+/* بازیابی کد رهگیری ذخیره‌شده در همین مرورگر */
+function normalizeRecoveryPhone(value){
+  return String(value||"")
+    .replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+    .replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .replace(/[^0-9]/g,"");
+}
+
+function toggleRecovery(){
+  const panel=el("recoveryPanel");
+  panel.hidden=!panel.hidden;
+  if(!panel.hidden)el("recoveryPhone").focus();
+}
+
+function saveRecoverableOrder(phone,token){
+  try{
+    const key="dokanto_recovery_"+storeId;
+    const list=JSON.parse(localStorage.getItem(key)||"[]");
+    const normalized=normalizeRecoveryPhone(phone);
+    if(!normalized||!token)return;
+    const exists=list.some(x=>x.token===token);
+    if(!exists){
+      list.unshift({phone:normalized,token:token,saved_at:new Date().toISOString()});
+      localStorage.setItem(key,JSON.stringify(list.slice(0,30)));
+    }
+  }catch(error){
+    console.warn("Could not save recovery data:",error);
+  }
+}
+
+function recoverTrackingCodes(){
+  const phone=normalizeRecoveryPhone(el("recoveryPhone").value);
+  const output=el("recoveryResult");
+  if(phone.length<10){
+    output.innerHTML='<p class="error">شماره موبایل معتبر وارد کنید.</p>';
+    return;
+  }
+  try{
+    const key="dokanto_recovery_"+storeId;
+    const list=JSON.parse(localStorage.getItem(key)||"[]");
+    const matches=list.filter(x=>x.phone===phone);
+    if(!matches.length){
+      output.innerHTML='<p class="error">سفارشی با این شماره در اطلاعات ذخیره‌شده این مرورگر پیدا نشد.</p>';
+      return;
+    }
+    output.innerHTML='<div class="result"><b>کدهای رهگیری ذخیره‌شده</b>'+
+      matches.map(x=>'<p style="word-break:break-all;margin:10px 0">'+
+        '<code>'+esc(x.token)+'</code> '+
+        '<button class="btn" type="button" onclick="useRecoveredToken(\''+esc(x.token)+'\')">پیگیری سفارش</button></p>').join("")+
+      '</div>';
+  }catch(error){
+    output.innerHTML='<p class="error">بازیابی اطلاعات ذخیره‌شده ممکن نشد.</p>';
+  }
+}
+
+function useRecoveredToken(token){
+  el("trackingInput").value=token;
+  el("recoveryPanel").hidden=true;
+  trackOrder();
 }
 
 /* پیگیری سفارش */
