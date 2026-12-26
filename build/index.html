@@ -1000,7 +1000,9 @@ function showFilteredProducts(){
   }
 
   if(activeFilter==="available"){
-    list=list.filter(p=>Number(p.stock||0)>0);
+    list=list.filter(p=>
+      Number(p.stock||0)+Number(cartItems[p.id]?.quantity||0)>0
+    );
   }
 
   showProducts(list);
@@ -1228,6 +1230,21 @@ el("checkoutForm").addEventListener("submit",async function(e){
 
   if(!countCart()){
     alert("سبد خرید خالی است.");
+    return;
+  }
+
+  try{
+    await restoreCartReservations();
+    updateCart();
+  }catch(reservationError){
+    el("checkoutMessage").innerHTML=
+      '<p class="error">بررسی رزرو سبد ناموفق بود: '+
+      esc(reservationError.message)+'</p>';
+    return;
+  }
+
+  if(!countCart()){
+    alert("رزرو کالاها منقضی شده و موجودی قابل رزرو نیست.");
     return;
   }
 
