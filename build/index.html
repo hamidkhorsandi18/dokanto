@@ -1394,6 +1394,21 @@ function copyTracking(){
 
 /* پیگیری سفارش */
 
+function formatIranDateTime(value){
+  if(!value)return "—";
+  const date=new Date(value);
+  if(Number.isNaN(date.getTime()))return "—";
+  return new Intl.DateTimeFormat("fa-IR-u-ca-persian",{
+    timeZone:"Asia/Tehran",
+    year:"numeric",
+    month:"long",
+    day:"numeric",
+    hour:"2-digit",
+    minute:"2-digit",
+    hourCycle:"h23"
+  }).format(date);
+}
+
 async function trackOrder(){
   if(trackingBusy)return;
 
@@ -1456,7 +1471,7 @@ async function trackOrder(){
       <p><b>روش تحویل:</b> ${esc(fulfillmentStatus[row.fulfillment_method]||row.fulfillment_method||"نامشخص")}</p>
       <p><b>وضعیت سفارش:</b> ${esc(orderStatus[row.order_status]||row.order_status||"نامشخص")}</p>
       <p><b>وضعیت پرداخت:</b> ${esc(paymentStatus[row.payment_status]||row.payment_status||"نامشخص")}</p>
-      <p><b>تاریخ ثبت:</b> ${esc(row.created_at||"")}</p>
+      <p><b>تاریخ ثبت:</b> ${esc(formatIranDateTime(row.created_at))}</p>
     </div>`;
 
   }catch(err){
