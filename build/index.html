@@ -879,7 +879,7 @@ async function loadStore(){
     const url=API+
       "/rest/v1/public_stores?select=id,name,description,is_active"+
       "&id=eq."+encodeURIComponent(storeId)+
-      "&is_active=eq.true&order=created_at.desc,id.asc";
+      "&is_active=eq.true";
 
     const r=await fetch(url,{headers:headers()});
     const stores=await readResponse(r);
@@ -924,7 +924,7 @@ async function loadProducts(){
     const url=API+
       "/rest/v1/products?select=id,name,description,price,stock,image_url,discount_percent,discount_price,store_id"+
       "&store_id=eq."+encodeURIComponent(storeId)+
-      "&is_active=eq.true";
+      "&is_active=eq.true&order=created_at.desc,id.asc";
 
     // Public product catalog is readable by the anon role.
     // Keep the guest JWT for cart/order RPCs, but do not send it on this public read.
