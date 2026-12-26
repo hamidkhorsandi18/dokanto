@@ -28,6 +28,7 @@ BEGIN
   IF p_store_id IS NULL
      OR length(trim(coalesce(p_customer_name, ''))) < 2
      OR length(trim(coalesce(p_customer_phone, ''))) < 5
+     OR p_fulfillment_method IS NULL
      OR p_fulfillment_method NOT IN ('delivery','store_pickup')
      OR (p_fulfillment_method = 'delivery' AND length(trim(coalesce(p_shipping_address, ''))) < 5) THEN
     RAISE EXCEPTION 'اطلاعات مشتری کامل نیست';
