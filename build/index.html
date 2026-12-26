@@ -916,8 +916,7 @@ function showProducts(list){
   }
 
   el("products").innerHTML=list.map(p=>{
-    const stock=Math.max(0,Number(p.stock||0))+
-      Number(cartItems[p.id]?.quantity||0);
+    const stock=Math.max(0,Number(p.stock||0));
     const old=Number(p.price||0);
     const discounted=Number(p.discount_price||0);
     const has=discounted>0&&discounted<old;
