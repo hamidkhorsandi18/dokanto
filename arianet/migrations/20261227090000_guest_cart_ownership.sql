@@ -470,8 +470,7 @@ BEGIN
 
   RETURN v_tracking_token;
 END;
-$function$
-
+$function$;
 
 REVOKE ALL ON FUNCTION public.get_or_create_guest_cart(uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.reserve_guest_cart_item(uuid, uuid, uuid, integer) FROM PUBLIC, anon, authenticated;
