@@ -561,7 +561,7 @@ footer strong{color:var(--gold-light)}
 </main>
 
 <nav class="mobile-nav" aria-label="ناوبری فروشگاه">
-  <button type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})"><span>⌂</span><span>خانه</span></button>
+  <button type="button" onclick="goHome()"><span>⌂</span><span>خانه</span></button>
   <button type="button" onclick="document.querySelector('.section-heading').scrollIntoView({behavior:'smooth'})"><span>▦</span><span>محصولات</span></button>
   <button type="button" onclick="toggleCart()"><span>🛒</span><span>سبد خرید</span></button>
   <button type="button" onclick="toggleTracking()"><span>◎</span><span>پیگیری</span></button>
@@ -1011,6 +1011,12 @@ function closePanels(){
   el("cartPanel").hidden=true;
   el("checkoutPanel").hidden=true;
   el("trackingPanel").hidden=true;
+}
+
+function goHome(){
+  closePanels();
+  el("orderResult").hidden=true;
+  window.scrollTo({top:0,behavior:"smooth"});
 }
 
 function toggleCart(){
