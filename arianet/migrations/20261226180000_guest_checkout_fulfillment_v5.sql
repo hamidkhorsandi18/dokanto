@@ -354,6 +354,7 @@ IS 'Guest order status including fulfillment method.';
 -- Expose only the store-pickup availability flag needed by the public checkout.
 CREATE OR REPLACE VIEW public.public_stores AS
 SELECT id, name, description, logo_url, is_active, accepts_store_pickup
-FROM public.stores;
+FROM public.stores
+WHERE is_active = true;
 
 GRANT SELECT ON public.public_stores TO anon;
