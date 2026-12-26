@@ -651,19 +651,11 @@ let activeFilter="all";
 
 const storageKey="dokanto_cart_"+(storeId||"default");
 const cartSessionKey="dokanto_cart_session_"+(storeId||"default");
+const guestAuthKey="dokanto_guest_auth_v1";
+let guestAuthState=null;
+let guestAuthPromise=null;
+let guestAccessToken=null;
 const orderRequestKey="dokanto_order_request_"+(storeId||"default");
-
-function getCartSessionId(){
-  try{
-    let id=localStorage.getItem(cartSessionKey);
-    if(id)return id;
-    id=makeRequestId();
-    localStorage.setItem(cartSessionKey,id);
-    return id;
-  }catch(e){
-    throw new Error("ذخیره شناسه سبد خرید ممکن نیست.");
-  }
-}
 
 function makeRequestId(){
   if(window.crypto&&window.crypto.randomUUID){
@@ -726,10 +718,12 @@ function finalPrice(p){
 }
 
 function headers(){
-  return {
+  const value={
     "apikey":API_KEY,
     "Content-Type":"application/json"
   };
+  if(guestAccessToken)value.Authorization="Bearer "+guestAccessToken;
+  return value;
 }
 
 async function readResponse(response){
@@ -758,14 +752,103 @@ async function readResponse(response){
   return data;
 }
 
+async function ensureGuestSession(forceRefresh=false){
+  if(guestAuthPromise)return await guestAuthPromise;
+
+  guestAuthPromise=(async()=>{
+    let saved=guestAuthState;
+    if(!saved){
+      try{saved=JSON.parse(localStorage.getItem(guestAuthKey)||"null");}
+      catch(e){saved=null;}
+    }
+
+    if(!forceRefresh&&saved?.access_token&&
+       Number(saved.expires_at||0)>Date.now()+60000){
+      guestAuthState=saved;
+      guestAccessToken=saved.access_token;
+      return;
+    }
+
+    let result=null;
+    if(saved?.refresh_token){
+      try{
+        const response=await fetch(API+"/auth/v1/token?grant_type=refresh_token",{
+          method:"POST",
+          headers:{"apikey":API_KEY,"Content-Type":"application/json"},
+          body:JSON.stringify({refresh_token:saved.refresh_token})
+        });
+        if(response.ok)result=await readResponse(response);
+      }catch(e){
+        console.warn("تمدید نشست مهمان انجام نشد:",e);
+      }
+    }
+
+    if(!result){
+      const response=await fetch(API+"/auth/v1/signup",{
+        method:"POST",
+        headers:{"apikey":API_KEY,"Content-Type":"application/json"},
+        body:JSON.stringify({})
+      });
+      result=await readResponse(response);
+    }
+
+    if(!result?.access_token||!result?.refresh_token){
+      throw new Error("ساخت نشست امن خرید مهمان ناموفق بود.");
+    }
+
+    const expiresAt=Number(result.expires_at)>0
+      ? Number(result.expires_at)*1000
+      : Date.now()+Number(result.expires_in||3600)*1000;
+
+    guestAuthState={
+      access_token:result.access_token,
+      refresh_token:result.refresh_token,
+      expires_at:expiresAt
+    };
+    guestAccessToken=result.access_token;
+    localStorage.setItem(guestAuthKey,JSON.stringify(guestAuthState));
+  })();
+
+  try{
+    await guestAuthPromise;
+  }finally{
+    guestAuthPromise=null;
+  }
+}
+
+async function ensureGuestCart(){
+  if(!storeId)throw new Error("شناسه فروشگاه معتبر نیست.");
+  const result=await rpc("get_or_create_guest_cart",{p_store_id:storeId});
+  let id=result;
+  if(Array.isArray(id))id=id[0];
+  if(id&&typeof id==="object"){
+    id=id.get_or_create_guest_cart||id.cart_id||id.id;
+  }
+  if(typeof id!=="string"||!/^[0-9a-f-]{36}$/i.test(id)){
+    throw new Error("شناسه امن سبد خرید از سرور دریافت نشد.");
+  }
+  cartId=id;
+  try{localStorage.setItem(cartSessionKey,id);}
+  catch(e){console.warn("ذخیره شناسه سبد ممکن نشد:",e);}
+  return id;
+}
+
 async function rpc(name,body){
-  const r=await fetch(API+"/rest/v1/rpc/"+name,{
+  await ensureGuestSession();
+  const send=()=>fetch(API+"/rest/v1/rpc/"+name,{
     method:"POST",
     headers:headers(),
     body:JSON.stringify(body)
   });
 
-  return await readResponse(r);
+  let response=await send();
+  if(response.status===401){
+    guestAuthState=null;
+    guestAccessToken=null;
+    await ensureGuestSession(true);
+    response=await send();
+  }
+  return await readResponse(response);
 }
 
 /* انتخاب فروشگاه هنگام باز شدن لینک بدون شناسه */
@@ -866,6 +949,7 @@ async function loadStore(){
       stores[0].description||
       "به فروشگاه ما خوش آمدید. برای خرید نیازی به ثبت‌نام ندارید.";
 
+    await ensureGuestCart();
     await loadProducts();
     await restoreCartReservations();
     await loadProducts();
@@ -1011,8 +1095,8 @@ function showFilteredProducts(){
 /* سبد خرید */
 
 async function reserveQuantity(id,quantity){
-  if(!cartId)cartId=getCartSessionId();
-  return await rpc("reserve_cart_item",{
+  if(!cartId)await ensureGuestCart();
+  return await rpc("reserve_guest_cart_item",{
     p_cart_id:cartId,
     p_store_id:storeId,
     p_product_id:id,
@@ -1021,7 +1105,7 @@ async function reserveQuantity(id,quantity){
 }
 
 async function restoreCartReservations(){
-  cartId=getCartSessionId();
+  await ensureGuestCart();
   const ids=Object.keys(cartItems);
   for(const id of ids){
     const quantity=Math.max(0,Number(cartItems[id]?.quantity||0));
@@ -1293,8 +1377,9 @@ el("checkoutForm").addEventListener("submit",async function(e){
     };
     const requestId=getOrderRequestId(requestPayload);
 
-    const result=await rpc("create_guest_order_v4",{
-      p_cart_id:cartId||getCartSessionId(),
+    const activeCartId=cartId||await ensureGuestCart();
+    const result=await rpc("create_guest_order_v5",{
+      p_cart_id:activeCartId,
       p_store_id:storeId,
       p_customer_name:customerName,
       p_customer_phone:customerPhone,
@@ -1523,7 +1608,6 @@ if(!storeId){
 }else{
   el("storeSelection").hidden=true;
   loadCart();
-  cartId=getCartSessionId();
   el("cartCount").textContent=price(countCart());
   loadStore();
 }
