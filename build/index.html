@@ -642,12 +642,27 @@ let storeId=params.get("store_id");
 
 let allProducts=[];
 let cartItems={};
+let cartId=null;
+let cartBusy={};
 let submitting=false;
 let trackingBusy=false;
 let activeFilter="all";
 
 const storageKey="dokanto_cart_"+(storeId||"default");
+const cartSessionKey="dokanto_cart_session_"+(storeId||"default");
 const orderRequestKey="dokanto_order_request_"+(storeId||"default");
+
+function getCartSessionId(){
+  try{
+    let id=localStorage.getItem(cartSessionKey);
+    if(id)return id;
+    id=makeRequestId();
+    localStorage.setItem(cartSessionKey,id);
+    return id;
+  }catch(e){
+    throw new Error("ذخیره شناسه سبد خرید ممکن نیست.");
+  }
+}
 
 function makeRequestId(){
   if(window.crypto&&window.crypto.randomUUID){
@@ -851,6 +866,8 @@ async function loadStore(){
       "به فروشگاه ما خوش آمدید. برای خرید نیازی به ثبت‌نام ندارید.";
 
     await loadProducts();
+    await restoreCartReservations();
+    await loadProducts();
 
   }catch(e){
     el("products").innerHTML=
@@ -899,7 +916,8 @@ function showProducts(list){
   }
 
   el("products").innerHTML=list.map(p=>{
-    const stock=Math.max(0,Number(p.stock||0));
+    const stock=Math.max(0,Number(p.stock||0))+
+      Number(cartItems[p.id]?.quantity||0);
     const old=Number(p.price||0);
     const discounted=Number(p.discount_price||0);
     const has=discounted>0&&discounted<old;
@@ -990,49 +1008,94 @@ function showFilteredProducts(){
 
 /* سبد خرید */
 
-function addCart(id){
+async function reserveQuantity(id,quantity){
+  if(!cartId)cartId=getCartSessionId();
+  return await rpc("reserve_cart_item",{
+    p_cart_id:cartId,
+    p_store_id:storeId,
+    p_product_id:id,
+    p_quantity:quantity
+  });
+}
+
+async function restoreCartReservations(){
+  cartId=getCartSessionId();
+  const ids=Object.keys(cartItems);
+  for(const id of ids){
+    const quantity=Math.max(0,Number(cartItems[id]?.quantity||0));
+    if(!quantity){
+      delete cartItems[id];
+      continue;
+    }
+    try{
+      await reserveQuantity(id,quantity);
+    }catch(error){
+      delete cartItems[id];
+      console.warn("رزرو قبلی قابل بازیابی نبود:",id,error);
+    }
+  }
+  saveCart();
+}
+
+async function addCart(id){
+  if(cartBusy[id])return;
   const p=allProducts.find(x=>String(x.id)===String(id));
   if(!p)return;
-
-  const n=Number(cartItems[id]?.quantity||0);
-  const stock=Math.max(0,Number(p.stock||0));
-
-  if(n>=stock){
-    alert("موجودی محصول کافی نیست.");
+  const current=Number(cartItems[id]?.quantity||0);
+  if(Number(p.stock||0)<1){
+    alert("موجودی قابل فروش این محصول کافی نیست.");
     return;
   }
-
-  cartItems[id]={quantity:n+1};
-
-  saveCart();
-  updateCart();
+  cartBusy[id]=true;
+  try{
+    await reserveQuantity(id,current+1);
+    cartItems[id]={quantity:current+1};
+    saveCart();
+    await loadProducts();
+  }catch(error){
+    alert("رزرو کالا انجام نشد: "+error.message);
+  }finally{
+    cartBusy[id]=false;
+  }
 }
 
-function changeQty(id,d){
+async function changeQty(id,d){
+  if(cartBusy[id])return;
   const p=allProducts.find(x=>String(x.id)===String(id));
-
   if(!p||!cartItems[id])return;
-
-  const n=Number(cartItems[id].quantity)+d;
-  const stock=Math.max(0,Number(p.stock||0));
-
-  if(n<=0){
-    delete cartItems[id];
-  }else if(n<=stock){
-    cartItems[id].quantity=n;
-  }else{
-    alert("موجودی محصول کافی نیست.");
+  const current=Number(cartItems[id].quantity||0);
+  const target=current+d;
+  if(target>current+Number(p.stock||0)){
+    alert("موجودی قابل فروش محصول کافی نیست.");
     return;
   }
-
-  saveCart();
-  updateCart();
+  cartBusy[id]=true;
+  try{
+    await reserveQuantity(id,Math.max(0,target));
+    if(target<=0)delete cartItems[id];
+    else cartItems[id]={quantity:target};
+    saveCart();
+    await loadProducts();
+  }catch(error){
+    alert("تغییر تعداد انجام نشد: "+error.message);
+  }finally{
+    cartBusy[id]=false;
+  }
 }
 
-function removeCart(id){
-  delete cartItems[id];
-  saveCart();
-  updateCart();
+async function removeCart(id){
+  if(cartBusy[id])return;
+  cartBusy[id]=true;
+  try{
+    await reserveQuantity(id,0);
+    delete cartItems[id];
+    saveCart();
+    await loadProducts();
+  }catch(error){
+    alert("آزادسازی موجودی انجام نشد: "+error.message);
+  }finally{
+    cartBusy[id]=false;
+  }
 }
 
 function updateCart(){
@@ -1054,22 +1117,17 @@ function updateCart(){
   el("cartItems").innerHTML=ids.map(id=>{
     const p=allProducts.find(x=>String(x.id)===String(id));
 
-    if(!p||Number(p.stock||0)<=0){
+    if(!p){
       delete cartItems[id];
       return "";
     }
 
-    const q=Math.min(
-      Number(cartItems[id].quantity||0),
-      Number(p.stock||0)
-    );
+    const q=Number(cartItems[id].quantity||0);
 
     if(q<=0){
       delete cartItems[id];
       return "";
     }
-
-    cartItems[id].quantity=q;
     validItems.push(id);
 
     const sum=finalPrice(p)*q;
@@ -1217,7 +1275,8 @@ el("checkoutForm").addEventListener("submit",async function(e){
     };
     const requestId=getOrderRequestId(requestPayload);
 
-    const result=await rpc("create_guest_order_v3",{
+    const result=await rpc("create_guest_order_v4",{
+      p_cart_id:cartId||getCartSessionId(),
       p_store_id:storeId,
       p_customer_name:customerName,
       p_customer_phone:customerPhone,
@@ -1234,7 +1293,7 @@ el("checkoutForm").addEventListener("submit",async function(e){
     }
 
     if(token&&typeof token==="object"){
-      token=token.create_guest_order_v3||
+      token=token.create_guest_order_v4||
         token.tracking_token||
         token.id;
     }
@@ -1411,6 +1470,7 @@ if(!storeId){
 }else{
   el("storeSelection").hidden=true;
   loadCart();
+  cartId=getCartSessionId();
   el("cartCount").textContent=price(countCart());
   loadStore();
 }
