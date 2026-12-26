@@ -1108,22 +1108,33 @@ async function reserveQuantity(id,quantity){
 }
 
 async function restoreCartReservations(){
-  await ensureGuestCart();
-  const ids=Object.keys(cartItems);
-  for(const id of ids){
-    const quantity=Math.max(0,Number(cartItems[id]?.quantity||0));
-    if(!quantity){
-      delete cartItems[id];
+  const activeCartId=await ensureGuestCart();
+  const rows=await rpc("get_guest_cart_reservations",{
+    p_cart_id:activeCartId,
+    p_store_id:storeId
+  });
+  const reservations=Array.isArray(rows)?rows:(rows?[rows]:[]);
+  const restored={};
+
+  for(const row of reservations){
+    const id=String(row?.product_id||"");
+    const quantity=Number(row?.quantity||0);
+    const expiresAt=Date.parse(row?.expires_at||"");
+
+    if(!/^[0-9a-f-]{36}$/i.test(id)||
+       !Number.isInteger(quantity)||quantity<=0||
+       !Number.isFinite(expiresAt)||expiresAt<=Date.now()){
       continue;
     }
-    try{
-      await reserveQuantity(id,quantity);
-    }catch(error){
-      delete cartItems[id];
-      console.warn("رزرو قبلی قابل بازیابی نبود:",id,error);
-    }
+
+    restored[id]={quantity:quantity};
   }
+
+  // Server reservations are authoritative; never recreate expired
+  // reservations from stale localStorage data.
+  cartItems=restored;
   saveCart();
+  updateCart();
 }
 
 async function addCart(id){
