@@ -21,6 +21,12 @@ BEGIN
     RAISE EXCEPTION 'اطلاعات رزرو معتبر نیست';
   END IF;
 
+  -- Serialize even when no reservation row exists yet. Row locks alone cannot
+  -- protect the absent-row case for concurrent first-time cart requests.
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(p_cart_id::text || ':' || p_product_id::text, 0)
+  );
+
   PERFORM public.release_expired_cart_reservations();
 
   PERFORM 1 FROM public.stores s
@@ -171,6 +177,22 @@ BEGIN
     FROM jsonb_array_elements(p_items) AS e(value)
     GROUP BY (e.value->>'product_id')::uuid
   ) AS q;
+
+  /*
+   * Acquire the same per-cart/per-product transaction locks as reserve_cart_item.
+   * Sort product IDs so multi-item checkout requests acquire locks deterministically.
+   */
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(
+      p_cart_id::text || ':' || q.product_id::text,
+      0
+    )
+  )
+  FROM (
+    SELECT DISTINCT (e.value->>'product_id')::uuid AS product_id
+    FROM jsonb_array_elements(p_items) AS e(value)
+  ) AS q
+  ORDER BY q.product_id;
 
   INSERT INTO public.orders (
     store_id,
