@@ -1,4 +1,13 @@
 // DOKANTO: authorize one private receipt upload for a verified transfer payment part.
+const ALLOWED_ORIGIN = "https://dokanto-preview.site.arianet.app";
+const CORS_HEADERS = {
+  "access-control-allow-origin": ALLOWED_ORIGIN,
+  "access-control-allow-methods": "POST, OPTIONS",
+  "access-control-allow-headers": "authorization, apikey, content-type",
+  "access-control-max-age": "86400",
+  "vary": "Origin",
+};
+
 const PROJECT_URL = Deno.env.get("ARIANET_BAAS_URL");
 const SERVICE_KEY = Deno.env.get("DOKANTO_SERVICE_ROLE_KEY");
 const BUCKET = "dokanto-receipts";
@@ -8,7 +17,7 @@ const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    headers: { ...CORS_HEADERS, "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
 }
 
@@ -30,6 +39,12 @@ function isUuid(value: string): boolean {
 }
 
 Deno.serve(async (req) => {
+  const origin = req.headers.get("origin");
+  if (req.method === "OPTIONS") {
+    if (origin !== ALLOWED_ORIGIN) return json({ error: "origin_not_allowed" }, 403);
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+  if (origin && origin !== ALLOWED_ORIGIN) return json({ error: "origin_not_allowed" }, 403);
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   if (!PROJECT_URL || !SERVICE_KEY) return json({ error: "server_storage_not_configured" }, 503);
 
