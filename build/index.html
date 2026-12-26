@@ -590,7 +590,8 @@ const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 const API_KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
 
 const params=new URLSearchParams(location.search);
-let storeId=params.get("store_id");
+const DEFAULT_STORE_ID="6d28c532-3cb8-4593-867a-f7629b9e3eb0";
+let storeId=params.get("store_id")||DEFAULT_STORE_ID;
 
 let allProducts=[];
 let showStock=true;
@@ -1569,16 +1570,10 @@ el("searchInput").addEventListener("input",showFilteredProducts);
 
 /* شروع برنامه */
 
-if(!storeId){
-  el("storeName").textContent="به دکانتو خوش آمدید";
-  el("storeDescription").textContent=
-    "برای خرید نیازی به ثبت‌نام ندارید.";
-  loadAvailableStores();
-}else{
-  el("storeSelection").hidden=true;
-  loadCart();
-  el("cartCount").textContent=price(countCart());
-  loadStore();
-}
+// فروشگاه آزمایشی پیش‌فرض؛ در صورت وجود store_id صریح، همان فروشگاه باز می‌شود.
+el("storeSelection").hidden=true;
+loadCart();
+el("cartCount").textContent=price(countCart());
+loadStore();
 </script>
 
