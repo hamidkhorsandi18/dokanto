@@ -1,7 +1,7 @@
 -- DOKANTO: consistent lock ordering for cart reservations.
 -- Safe to dry-run. This migration does not alter stock values or existing rows.
--- Lock order is reservation rows first, then product rows in all three paths:
--- reserve_cart_item, create_guest_order_v4, release_expired_cart_reservations.
+-- All three paths take the same per-cart/product advisory lock first, then
+-- reservation row locks, then product row locks. This also protects absent rows.
 
 CREATE OR REPLACE FUNCTION public.reserve_cart_item(p_cart_id uuid, p_store_id uuid, p_product_id uuid, p_quantity integer)
  RETURNS timestamp with time zone
@@ -13,6 +13,7 @@ DECLARE
   v_stock integer;
   v_old_quantity integer := 0;
   v_old_store_id uuid;
+  v_old_expires_at timestamptz;
   v_delta integer;
   v_expires timestamptz;
 BEGIN
@@ -27,8 +28,6 @@ BEGIN
     pg_catalog.hashtextextended(p_cart_id::text || ':' || p_product_id::text, 0)
   );
 
-  PERFORM public.release_expired_cart_reservations();
-
   PERFORM 1 FROM public.stores s
   WHERE s.id = p_store_id AND s.is_active = true;
   IF NOT FOUND THEN RAISE EXCEPTION 'فروشگاه فعال نیست'; END IF;
@@ -37,8 +36,8 @@ BEGIN
    * Keep a consistent lock order: reservation row first, product row second.
    * This matches create_guest_order_v4 and the expiry worker.
    */
-  SELECT r.quantity, r.store_id
-  INTO v_old_quantity, v_old_store_id
+  SELECT r.quantity, r.store_id, r.expires_at
+  INTO v_old_quantity, v_old_store_id, v_old_expires_at
   FROM public.cart_reservations r
   WHERE r.cart_id = p_cart_id AND r.product_id = p_product_id
   FOR UPDATE;
@@ -49,12 +48,34 @@ BEGIN
 
   v_old_quantity := coalesce(v_old_quantity, 0);
 
+  -- Lock reservation first, then product. An expired reservation for this
+  -- exact cart/product is restored here without running the global sweeper.
   SELECT p.stock INTO v_stock
   FROM public.products p
   WHERE p.id = p_product_id AND p.store_id = p_store_id
-    AND p.is_active = true
   FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'کالا پیدا نشد یا غیرفعال است'; END IF;
+  IF NOT FOUND THEN RAISE EXCEPTION 'کالا پیدا نشد'; END IF;
+
+  IF v_old_store_id IS NOT NULL AND v_old_expires_at <= now() THEN
+    UPDATE public.products
+    SET stock = stock + v_old_quantity
+    WHERE id = p_product_id;
+    v_stock := v_stock + v_old_quantity;
+
+    DELETE FROM public.cart_reservations
+    WHERE cart_id = p_cart_id AND product_id = p_product_id;
+
+    v_old_quantity := 0;
+    v_old_store_id := NULL;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.products p
+    WHERE p.id = p_product_id AND p.store_id = p_store_id
+      AND p.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'کالا پیدا نشد یا غیرفعال است';
+  END IF;
 
   v_delta := p_quantity - v_old_quantity;
 
@@ -439,6 +460,60 @@ BEGIN
   WHERE id = v_order_id;
 
   RETURN v_tracking_token;
+END;
+$function$
+;
+
+-- Expiry worker follows the same advisory -> reservation -> product lock order.
+-- It rechecks expiry after acquiring the advisory lock so a renewed reservation
+-- is never released based on a stale candidate scan.
+CREATE OR REPLACE FUNCTION public.release_expired_cart_reservations()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE
+  v_count integer := 0;
+  v_candidate record;
+  v_quantity integer;
+BEGIN
+  FOR v_candidate IN
+    SELECT r.cart_id, r.product_id
+    FROM public.cart_reservations r
+    WHERE r.expires_at <= now()
+    ORDER BY r.cart_id, r.product_id
+  LOOP
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended(
+        v_candidate.cart_id::text || ':' || v_candidate.product_id::text,
+        0
+      )
+    );
+
+    SELECT r.quantity
+    INTO v_quantity
+    FROM public.cart_reservations r
+    WHERE r.cart_id = v_candidate.cart_id
+      AND r.product_id = v_candidate.product_id
+      AND r.expires_at <= now()
+    FOR UPDATE;
+
+    IF FOUND THEN
+      UPDATE public.products p
+      SET stock = p.stock + v_quantity
+      WHERE p.id = v_candidate.product_id;
+
+      DELETE FROM public.cart_reservations r
+      WHERE r.cart_id = v_candidate.cart_id
+        AND r.product_id = v_candidate.product_id
+        AND r.expires_at <= now();
+
+      v_count := v_count + 1;
+    END IF;
+  END LOOP;
+
+  RETURN v_count;
 END;
 $function$
 ;
