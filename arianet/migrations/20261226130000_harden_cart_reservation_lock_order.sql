@@ -23,6 +23,12 @@ BEGIN
     RAISE EXCEPTION 'اطلاعات رزرو معتبر نیست';
   END IF;
 
+  -- Serialize the whole cart before the per-product lock. This closes the
+  -- phantom-row window when checkout and a second tab modify different items.
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('cart:' || p_cart_id::text, 0)
+  );
+
   -- Serialize even when no reservation row exists yet. Row locks alone cannot
   -- protect the absent-row case for concurrent first-time cart requests.
   PERFORM pg_catalog.pg_advisory_xact_lock(
@@ -205,9 +211,14 @@ BEGIN
   ) AS q;
 
   /*
-   * Acquire the same per-cart/per-product transaction locks as reserve_cart_item.
-   * Sort product IDs so multi-item checkout requests acquire locks deterministically.
+   * Lock the entire cart first, then all product keys in deterministic order.
+   * This prevents concurrent tabs from inserting a phantom reservation while
+   * checkout enumerates and clears the cart.
    */
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('cart:' || p_cart_id::text, 0)
+  );
+
   FOR v_lock_product_id IN
     SELECT ids.product_id
     FROM (
@@ -509,6 +520,10 @@ BEGIN
     WHERE r.expires_at <= now()
     ORDER BY r.cart_id, r.product_id
   LOOP
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended('cart:' || v_candidate.cart_id::text, 0)
+    );
+
     PERFORM pg_catalog.pg_advisory_xact_lock(
       pg_catalog.hashtextextended(
         v_candidate.cart_id::text || ':' || v_candidate.product_id::text,
