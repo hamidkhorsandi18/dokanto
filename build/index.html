@@ -632,7 +632,8 @@ const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 const API_KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
 
 const params=new URLSearchParams(location.search);
-const storeId=params.get("store_id");
+const DEFAULT_STORE_ID="b7e91c42-5d63-4a80-9f21-6c8d3e2a745b";
+const storeId=params.get("store_id")||DEFAULT_STORE_ID;
 
 let allProducts=[];
 let cartItems={};
