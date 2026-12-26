@@ -1235,7 +1235,8 @@ el("checkoutForm").addEventListener("submit",async function(e){
     .filter(([id,item])=>{
       const p=allProducts.find(x=>String(x.id)===String(id));
       return p&&Number(item.quantity)>0&&
-        Number(item.quantity)<=Number(p.stock||0);
+        Number(item.quantity)<=
+          (Number(p.stock||0)+Number(item.quantity||0));
     })
     .map(([id,item])=>({
       product_id:id,
