@@ -1381,15 +1381,32 @@ function openTrackingWithToken(){
   });
 }
 
-function copyTracking(){
+async function copyTracking(){
   if(!window.lastTrackingToken)return;
 
-  if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(window.lastTrackingToken)
-      .then(()=>alert("کد رهگیری کپی شد."))
-      .catch(()=>alert("کپی خودکار انجام نشد؛ کد را دستی انتخاب کنید."));
-  }else{
-    alert("امکان کپی خودکار وجود ندارد؛ کد را دستی انتخاب کنید.");
+  const token=String(window.lastTrackingToken);
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(token);
+      return;
+    }
+  }catch(error){
+    /* در صورت محدودیت Clipboard، روش جایگزین اجرا می‌شود. */
+  }
+
+  try{
+    const field=document.createElement("textarea");
+    field.value=token;
+    field.setAttribute("readonly","");
+    field.style.position="fixed";
+    field.style.opacity="0";
+    document.body.appendChild(field);
+    field.select();
+    field.setSelectionRange(0,field.value.length);
+    document.execCommand("copy");
+    field.remove();
+  }catch(error){
+    /* بدون پنجره مزاحم؛ در صورت محدودیت مرورگر، کد همچنان روی صفحه است. */
   }
 }
 
