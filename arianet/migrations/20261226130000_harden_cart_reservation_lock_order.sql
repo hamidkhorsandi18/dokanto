@@ -120,6 +120,7 @@ AS $function$
 DECLARE
   v_store_active boolean;
   v_item record;
+  v_reservation record;
   v_product record;
   v_discount record;
   v_order_id uuid;
@@ -301,13 +302,26 @@ BEGIN
    * reserve_cart_item and release_expired_cart_reservations use the same
    * reservation -> product lock order to reduce deadlock risk.
    */
-  PERFORM 1
-  FROM public.cart_reservations cr
-  WHERE cr.cart_id = p_cart_id
-    AND cr.store_id = p_store_id
-    AND cr.expires_at > now()
-  ORDER BY cr.product_id
-  FOR UPDATE;
+  FOR v_reservation IN
+    SELECT cr.product_id, cr.quantity, cr.expires_at
+    FROM public.cart_reservations cr
+    WHERE cr.cart_id = p_cart_id
+      AND cr.store_id = p_store_id
+    ORDER BY cr.product_id
+    FOR UPDATE
+  LOOP
+    IF v_reservation.expires_at <= now() THEN
+      UPDATE public.products p
+      SET stock = p.stock + v_reservation.quantity
+      WHERE p.id = v_reservation.product_id
+        AND p.store_id = p_store_id;
+
+      DELETE FROM public.cart_reservations cr
+      WHERE cr.cart_id = p_cart_id
+        AND cr.store_id = p_store_id
+        AND cr.product_id = v_reservation.product_id;
+    END IF;
+  END LOOP;
 
   FOR v_item IN
     SELECT
