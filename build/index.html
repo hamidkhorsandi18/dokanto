@@ -1433,7 +1433,7 @@ async function trackOrder(){
   el("trackingResult").textContent="در حال بررسی سفارش...";
 
   try{
-    const data=await rpc("get_guest_order_status",{
+    const data=await rpc("get_guest_order_status_v2",{
       p_tracking_token:token
     });
 
