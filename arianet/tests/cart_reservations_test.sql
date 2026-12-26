@@ -14,6 +14,8 @@ DECLARE
   v_before integer;
   v_after integer;
   v_released integer;
+  v_expires timestamptz;
+  v_reserved_quantity integer;
   v_blocked boolean := false;
 BEGIN
   SELECT stock INTO v_before
@@ -23,15 +25,31 @@ BEGIN
     AND is_active = true
   FOR UPDATE;
 
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'کالای آزمایشی فعال پیدا نشد؛ آزمون متوقف شد.';
+  IF NOT FOUND OR v_before IS NULL THEN
+    RAISE EXCEPTION 'کالای آزمایشی فعال یا موجودی معتبر پیدا نشد؛ آزمون متوقف شد.';
+  END IF;
+  IF v_before < 3 THEN
+    RAISE EXCEPTION 'برای اجرای آزمون، موجودی اولیه باید حداقل ۳ باشد؛ موجودی فعلی: %', v_before;
   END IF;
 
   -- رزرو اولیه باید موجودی را دقیقاً به همان تعداد کم کند.
-  PERFORM public.reserve_cart_item(v_cart_id, v_store_id, v_product_id, 2);
+  v_expires := public.reserve_cart_item(v_cart_id, v_store_id, v_product_id, 2);
+  SELECT quantity INTO v_reserved_quantity
+  FROM public.cart_reservations
+  WHERE cart_id = v_cart_id AND store_id = v_store_id AND product_id = v_product_id;
+  IF v_reserved_quantity <> 2 OR v_expires <= now() THEN
+    RAISE EXCEPTION 'ثبت ردیف رزرو یا زمان انقضای ۱۵ دقیقه‌ای ناموفق بود.';
+  END IF;
   SELECT stock INTO v_after FROM public.products WHERE id = v_product_id;
   IF v_after <> v_before - 2 THEN
     RAISE EXCEPTION 'آزمون رزرو اولیه ناموفق: موجودی %، انتظار %', v_after, v_before - 2;
+  END IF;
+
+  -- تمدید رزرو با همان تعداد نباید موجودی را دوباره کم کند.
+  PERFORM public.reserve_cart_item(v_cart_id, v_store_id, v_product_id, 2);
+  SELECT stock INTO v_after FROM public.products WHERE id = v_product_id;
+  IF v_after <> v_before - 2 THEN
+    RAISE EXCEPTION 'تمدید رزرو باعث کسر دوباره موجودی شد.';
   END IF;
 
   -- افزایش تعداد باید فقط اختلاف را کم کند، نه کل تعداد را.
@@ -64,6 +82,12 @@ BEGIN
   SELECT stock INTO v_after FROM public.products WHERE id = v_product_id;
   IF v_released < 1 OR v_after <> v_before THEN
     RAISE EXCEPTION 'آزمون انقضای رزرو ناموفق: تعداد آزادشده %، موجودی %، انتظار %', v_released, v_after, v_before;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.cart_reservations
+    WHERE cart_id = v_cart_id AND product_id = v_product_id
+  ) THEN
+    RAISE EXCEPTION 'ردیف رزرو منقضی‌شده حذف نشده است.';
   END IF;
 
   -- سبد دوم نباید بتواند بیش از موجودی باقی‌مانده رزرو کند.
