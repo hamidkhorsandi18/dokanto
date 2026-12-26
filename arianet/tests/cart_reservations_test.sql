@@ -5,6 +5,21 @@
 
 BEGIN;
 
+DO $preflight$
+BEGIN
+  -- reserve_cart_item و release_expired_cart_reservations سراسری هستند.
+  -- برای جلوگیری از دست‌کاری/قفل موقت رزروهای دیگر، فقط وقتی اجرا شود
+  -- که هیچ رزرو منقضی‌نشده‌ای در کل پایگاه‌داده وجود نداشته باشد.
+  IF EXISTS (
+    SELECT 1
+    FROM public.cart_reservations
+    WHERE expires_at <= now()
+  ) THEN
+    RAISE EXCEPTION 'آزمون متوقف شد: در پایگاه‌داده رزرو منقضی وجود دارد. ابتدا وضعیت رزروها را بررسی کنید و در زمان خلوت دوباره اقدام کنید.';
+  END IF;
+END
+$preflight$;
+
 DO $test$
 DECLARE
   v_store_id uuid := '6d28c532-3cb8-4593-867a-f7629b9e3eb0';
@@ -94,7 +109,7 @@ BEGIN
   PERFORM public.reserve_cart_item(v_cart_id, v_store_id, v_product_id, v_before);
   BEGIN
     PERFORM public.reserve_cart_item(v_other_cart_id, v_store_id, v_product_id, 1);
-  EXCEPTION WHEN OTHERS THEN
+  EXCEPTION WHEN check_violation OR no_data_found OR raise_exception THEN
     v_blocked := true;
   END;
   IF NOT v_blocked THEN
