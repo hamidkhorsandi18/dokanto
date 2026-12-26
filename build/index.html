@@ -590,6 +590,43 @@ let trackingBusy=false;
 let activeFilter="all";
 
 const storageKey="dokanto_cart_"+(storeId||"default");
+const orderRequestKey="dokanto_order_request_"+(storeId||"default");
+
+function makeRequestId(){
+  if(window.crypto&&window.crypto.randomUUID){
+    return window.crypto.randomUUID();
+  }
+  if(!window.crypto||!window.crypto.getRandomValues){
+    throw new Error("امکان ساخت شناسه امن سفارش وجود ندارد.");
+  }
+  const bytes=new Uint8Array(16);
+  window.crypto.getRandomValues(bytes);
+  bytes[6]=(bytes[6]&15)|64;
+  bytes[8]=(bytes[8]&63)|128;
+  const h=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+  return [
+    h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)
+  ].join("-");
+}
+
+function getOrderRequestId(payload){
+  let saved=null;
+  try{
+    saved=JSON.parse(localStorage.getItem(orderRequestKey)||"null");
+  }catch(e){ saved=null; }
+  if(saved&&saved.id&&
+     JSON.stringify(saved.payload)===JSON.stringify(payload)){
+    return saved.id;
+  }
+  const record={id:makeRequestId(),payload:payload};
+  localStorage.setItem(orderRequestKey,JSON.stringify(record));
+  return record.id;
+}
+
+function clearOrderRequest(){
+  try{localStorage.removeItem(orderRequestKey);}
+  catch(e){console.error("Order request cleanup error:",e);}
+}
 
 function el(id){
   return document.getElementById(id);
@@ -1059,13 +1096,34 @@ el("checkoutForm").addEventListener("submit",async function(e){
   el("checkoutMessage").textContent="";
 
   try{
-    const result=await rpc("create_guest_order_v2",{
+    const customerName=el("customerName").value.trim();
+    const customerPhone=el("customerPhone").value.trim();
+    const shippingAddress=el("shippingAddress").value.trim();
+    const discountCode=el("discountCode").value.trim()||null;
+
+    items.sort((a,b)=>a.product_id.localeCompare(b.product_id));
+
+    const requestPayload={
+      store_id:storeId,
+      customer_name:customerName,
+      customer_phone:customerPhone,
+      shipping_address:shippingAddress,
+      discount_code:discountCode,
+      items:items.map(item=>({
+        product_id:item.product_id,
+        quantity:item.quantity
+      }))
+    };
+    const requestId=getOrderRequestId(requestPayload);
+
+    const result=await rpc("create_guest_order_v3",{
       p_store_id:storeId,
-      p_customer_name:el("customerName").value.trim(),
-      p_customer_phone:el("customerPhone").value.trim(),
-      p_shipping_address:el("shippingAddress").value.trim(),
+      p_customer_name:customerName,
+      p_customer_phone:customerPhone,
+      p_shipping_address:shippingAddress,
       p_items:items,
-      p_discount_code:el("discountCode").value.trim()||null
+      p_discount_code:discountCode,
+      p_request_id:requestId
     });
 
     let token=result;
@@ -1075,7 +1133,7 @@ el("checkoutForm").addEventListener("submit",async function(e){
     }
 
     if(token&&typeof token==="object"){
-      token=token.create_guest_order_v2||
+      token=token.create_guest_order_v3||
         token.tracking_token||
         token.id;
     }
@@ -1088,6 +1146,7 @@ el("checkoutForm").addEventListener("submit",async function(e){
     }
 
     window.lastTrackingToken=token;
+    clearOrderRequest();
 
     el("orderResult").hidden=false;
 
