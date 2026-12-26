@@ -500,8 +500,15 @@ footer strong{color:var(--gold-light)}
       <label>شماره موبایل</label>
       <input id="customerPhone" required inputmode="tel" maxlength="20" autocomplete="tel">
 
-      <label>آدرس کامل تحویل سفارش</label>
-      <textarea id="shippingAddress" required maxlength="1000" autocomplete="street-address"></textarea>
+      <label>روش دریافت سفارش</label>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;margin:8px 0 14px;font-size:13px">
+        <label><input type="radio" name="fulfillmentMethod" value="delivery" checked onchange="updateFulfillmentUI()"> ارسال به آدرس</label>
+        <label id="pickupChoiceLabel" hidden><input type="radio" name="fulfillmentMethod" value="store_pickup" onchange="updateFulfillmentUI()"> تحویل حضوری از فروشگاه</label>
+      </div>
+      <div id="addressField">
+        <label>آدرس کامل تحویل سفارش</label>
+        <textarea id="shippingAddress" required maxlength="1000" autocomplete="street-address"></textarea>
+      </div>
 
       <label>کد تخفیف (اختیاری)</label>
       <input id="discountCode" maxlength="80">
@@ -558,6 +565,7 @@ let cartItems={};
 let submitting=false;
 let trackingBusy=false;
 let activeFilter="all";
+let storeAcceptsPickup=false;
 
 const storageKey="dokanto_cart_"+(storeId||"default");
 
@@ -664,7 +672,7 @@ function countCart(){
 async function loadStore(){
   try{
     const url=API+
-      "/rest/v1/public_stores?select=id,name,description,is_active"+
+      "/rest/v1/public_stores?select=id,name,description,is_active,accepts_store_pickup"+
       "&id=eq."+encodeURIComponent(storeId)+
       "&is_active=eq.true";
 
@@ -687,6 +695,10 @@ async function loadStore(){
     el("storeDescription").textContent=
       stores[0].description||
       "به فروشگاه ما خوش آمدید. برای خرید نیازی به ثبت‌نام ندارید.";
+
+    storeAcceptsPickup=stores[0].accepts_store_pickup===true;
+    el("pickupChoiceLabel").hidden=!storeAcceptsPickup;
+    updateFulfillmentUI();
 
     await loadProducts();
 
@@ -974,6 +986,18 @@ function toggleTracking(){
   }
 }
 
+function selectedFulfillmentMethod(){
+  const selected=document.querySelector('input[name="fulfillmentMethod"]:checked');
+  return selected?selected.value:"delivery";
+}
+
+function updateFulfillmentUI(){
+  const pickup=selectedFulfillmentMethod()==="store_pickup"&&storeAcceptsPickup;
+  el("addressField").hidden=pickup;
+  el("shippingAddress").required=!pickup;
+  if(pickup)el("shippingAddress").value="";
+}
+
 function showCheckout(){
   if(!countCart()){
     alert("سبد خرید خالی است.");
@@ -1074,11 +1098,12 @@ el("checkoutForm").addEventListener("submit",async function(e){
       p_customer_name:el("customerName").value.trim(),
       p_customer_phone:el("customerPhone").value.trim(),
       p_shipping_address:el("shippingAddress").value.trim(),
+      p_fulfillment_method:selectedFulfillmentMethod(),
       p_items:items,
       p_discount_code:el("discountCode").value.trim()||null
     };
     const requestId=getOrderRequestId(orderPayload);
-    const result=await rpc("create_guest_order_v3",{
+    const result=await rpc("create_guest_order_v5",{
       ...orderPayload,
       p_request_id:requestId
     });
@@ -1194,7 +1219,7 @@ async function trackOrder(){
   el("trackingResult").textContent="در حال بررسی سفارش...";
 
   try{
-    const data=await rpc("get_guest_order_status",{
+    const data=await rpc("get_guest_order_status_v2",{
       p_tracking_token:token
     });
 
