@@ -555,6 +555,12 @@ footer strong{color:var(--gold-light)}
 </section>
 
 <main class="container">
+  <section id="storeSelection" class="panel" hidden>
+    <h2>انتخاب فروشگاه برای آزمایش</h2>
+    <p style="font-size:12px;color:#788394">یکی از فروشگاه‌های فعال را انتخاب کنید تا محصولات همان فروشگاه نمایش داده شود.</p>
+    <div id="availableStores" class="message">در حال دریافت فهرست فروشگاه‌ها...</div>
+  </section>
+
   <section id="trackingPanel" class="panel" hidden>
     <h2>پیگیری سفارش</h2>
     <p style="font-size:12px;color:#788394">کد رهگیری سفارش خود را وارد کنید.</p>
@@ -632,7 +638,7 @@ const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 const API_KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
 
 const params=new URLSearchParams(location.search);
-const storeId=params.get("store_id");
+let storeId=params.get("store_id");
 
 let allProducts=[];
 let cartItems={};
@@ -744,6 +750,44 @@ async function rpc(name,body){
   });
 
   return await readResponse(r);
+}
+
+/* انتخاب فروشگاه هنگام باز شدن لینک بدون شناسه */
+async function loadAvailableStores(){
+  el("storeSelection").hidden=false;
+  el("products").innerHTML=
+    '<div class="message">ابتدا یک فروشگاه را انتخاب کنید.</div>';
+
+  try{
+    const url=API+
+      "/rest/v1/public_stores?select=id,name,description,is_active"+
+      "&is_active=eq.true&order=name.asc";
+    const response=await fetch(url,{headers:headers()});
+    const stores=await readResponse(response);
+
+    if(!Array.isArray(stores)||!stores.length){
+      el("availableStores").innerHTML=
+        '<div class="message">در حال حاضر فروشگاه فعالی برای نمایش عمومی وجود ندارد.</div>';
+      return;
+    }
+
+    el("availableStores").innerHTML=stores.map(store=>
+      '<button type="button" class="btn" style="display:block;width:100%;margin:9px 0;text-align:right" onclick="chooseStore(\''+
+      esc(store.id)+'\')">'+esc(store.name||"فروشگاه بدون نام")+
+      '</button>'
+    ).join("");
+  }catch(error){
+    el("availableStores").innerHTML=
+      '<div class="error">دریافت فهرست فروشگاه‌ها ناموفق بود: '+
+      esc(error.message)+'</div>';
+  }
+}
+
+function chooseStore(id){
+  if(!id)return;
+  const next=new URL(window.location.href);
+  next.searchParams.set("store_id",id);
+  window.location.href=next.toString();
 }
 
 /* مدیریت سبد خرید */
@@ -1361,14 +1405,11 @@ el("searchInput").addEventListener("input",showFilteredProducts);
 
 if(!storeId){
   el("storeName").textContent="به دکانتو خوش آمدید";
-
   el("storeDescription").textContent=
     "برای خرید نیازی به ثبت‌نام ندارید.";
-
-  el("products").innerHTML=
-    '<div class="message">شناسه فروشگاه در لینک وجود ندارد. لینک اختصاصی فروشگاه را بررسی کنید.</div>';
-
+  loadAvailableStores();
 }else{
+  el("storeSelection").hidden=true;
   loadCart();
   el("cartCount").textContent=price(countCart());
   loadStore();
