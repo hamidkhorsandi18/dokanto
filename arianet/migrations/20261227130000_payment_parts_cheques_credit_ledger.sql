@@ -2,8 +2,6 @@
 -- Currency unit: toman. Monetary values are whole tomans.
 -- No existing applied migration is modified.
 
-BEGIN;
-
 CREATE TABLE IF NOT EXISTS public.order_payment_parts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   order_id uuid NOT NULL REFERENCES public.orders(id) ON DELETE RESTRICT,
@@ -155,5 +153,3 @@ COMMENT ON TABLE public.store_credit_accounts IS
   'Per-store customer credit accounts; balances are derived from the append-only ledger.';
 COMMENT ON TABLE public.store_credit_ledger IS
   'Append-only store credit ledger; amounts are whole tomans and corrections use reversal entries.';
-
-COMMIT;
