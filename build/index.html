@@ -642,6 +642,7 @@ const params=new URLSearchParams(location.search);
 let storeId=params.get("store_id");
 
 let allProducts=[];
+let showStock=true;
 let cartItems={};
 let cartId=null;
 let cartBusy={};
@@ -949,6 +950,8 @@ async function loadStore(){
       stores[0].description||
       "به فروشگاه ما خوش آمدید. برای خرید نیازی به ثبت‌نام ندارید.";
 
+    try{const settings=await fetch(API+"/rest/v1/public_store_display_settings?select=show_stock&id=eq."+encodeURIComponent(storeId),{headers:{"apikey":API_KEY}});const rows=await readResponse(settings);showStock=Array.isArray(rows)&&rows.length?rows[0].show_stock!==false:true;}catch(e){showStock=true;}
+
     await ensureGuestCart();
     await loadProducts();
     await restoreCartReservations();
@@ -1043,9 +1046,7 @@ function showProducts(list){
           ${has?`<span class="old-price">${price(old)}</span>`:""}
         </div>
 
-        <div class="stock-label ${stock<=0?"out":""}">
-          ${stockText}
-        </div>
+        ${showStock?`<div class="stock-label ${stock<=0?"out":""}">${stockText}</div>`:""}
 
         <button class="add-button"
           ${stock<=0?"disabled":""}
