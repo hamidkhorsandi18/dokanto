@@ -568,8 +568,9 @@ footer strong{color:var(--gold-light)}
     <button class="btn" id="trackButton" onclick="trackOrder()">پیگیری سفارش</button>
     <button class="btn gold" type="button" onclick="toggleRecovery()">بازیابی کد رهگیری</button>
     <div id="recoveryPanel" hidden style="margin-top:12px;padding:12px;border:1px solid #e6d8b8;border-radius:12px">
-      <p style="font-size:12px;color:#788394">شماره موبایلی را وارد کنید که هنگام ثبت سفارش استفاده کرده‌اید.</p>
-      <input id="recoveryPhone" type="tel" inputmode="numeric" placeholder="شماره موبایل مشتری">
+      <p style="font-size:12px;color:#788394">نام و نام خانوادگی و شماره موبایلی را وارد کنید که هنگام ثبت سفارش استفاده کرده‌اید.</p>
+      <input id="recoveryName" type="text" maxlength="120" autocomplete="name" placeholder="نام و نام خانوادگی">
+      <input id="recoveryPhone" type="tel" inputmode="numeric" maxlength="20" autocomplete="tel" placeholder="شماره موبایل مشتری">
       <button class="btn" id="recoveryButton" type="button" onclick="recoverTrackingCodes()">بازیابی کد رهگیری</button>
       <div id="recoveryResult" aria-live="polite"></div>
       <p style="font-size:11px;color:#788394">بازیابی از اطلاعات ثبت‌شده در دیتابیس همین فروشگاه انجام می‌شود و فعال‌بودن آن به تنظیمات مدیریت بستگی دارد.</p>
@@ -1412,7 +1413,7 @@ function normalizeRecoveryPhone(value){
 function toggleRecovery(){
   const panel=el("recoveryPanel");
   panel.hidden=!panel.hidden;
-  if(!panel.hidden)el("recoveryPhone").focus();
+  if(!panel.hidden)el("recoveryName").focus();
 }
 
 function saveRecoverableOrder(phone,token){
@@ -1420,8 +1421,13 @@ function saveRecoverableOrder(phone,token){
 }
 
 async function recoverTrackingCodes(){
+  const customerName=el("recoveryName").value.trim().replace(/\\s+/g," ");
   const phone=normalizeRecoveryPhone(el("recoveryPhone").value);
   const output=el("recoveryResult");
+  if(customerName.length<3||customerName.length>120){
+    output.innerHTML='<p class="error">نام و نام خانوادگی معتبر وارد کنید.</p>';
+    return;
+  }
   if(phone.length<10||phone.length>15){
     output.innerHTML='<p class="error">شماره موبایل معتبر وارد کنید.</p>';
     return;
@@ -1434,15 +1440,16 @@ async function recoverTrackingCodes(){
   const button=el("recoveryButton");
   button.disabled=true;
   button.textContent="در حال جست‌وجو...";
-  output.textContent="در حال بررسی سفارش‌ها در دیتابیس...";
+  output.textContent="در حال بررسی اطلاعات...";
   try{
     const data=await rpc("recover_guest_tracking_codes",{
       p_store_id:storeId,
+      p_customer_name:customerName,
       p_customer_phone:phone
     });
     const rows=Array.isArray(data)?data:(data?[data]:[]);
     if(!rows.length){
-      output.innerHTML='<p class="error">سفارشی با این شماره موبایل در این فروشگاه پیدا نشد.</p>';
+      output.innerHTML='<p class="error">سفارشی با این نام و شماره موبایل در این فروشگاه پیدا نشد.</p>';
       return;
     }
     output.innerHTML='<div class="result"><b>کدهای رهگیری سفارش‌های شما</b>'+
@@ -1453,8 +1460,8 @@ async function recoverTrackingCodes(){
           '<p style="font-size:11px;color:#788394">'+
           esc(formatIranDateTime(row.created_at))+'</p>'+
           '<p style="word-break:break-all"><code>'+esc(token)+'</code></p>'+
-          '<button class="btn" type="button" onclick="useRecoveredToken(\''+
-          esc(token)+'\')">پیگیری این سفارش</button></div>';
+          '<button class="btn" type="button" onclick="useRecoveredToken(\\''+
+          esc(token)+'\\')">پیگیری این سفارش</button></div>';
       }).join("")+'</div>';
   }catch(error){
     output.innerHTML='<p class="error">'+esc(error.message||"بازیابی سفارش‌ها انجام نشد.")+'</p>';
