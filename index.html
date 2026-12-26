@@ -990,6 +990,44 @@ function showCheckout(){
   });
 }
 
+
+// شناسه یکتای درخواست برای جلوگیری از ثبت دوباره سفارش در اثر قطع اینترنت
+function createRequestId(){
+  if(globalThis.crypto&&typeof crypto.randomUUID==="function"){
+    return crypto.randomUUID();
+  }
+  if(globalThis.crypto&&typeof crypto.getRandomValues==="function"){
+    const bytes=new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    bytes[6]=(bytes[6]&0x0f)|0x40;
+    bytes[8]=(bytes[8]&0x3f)|0x80;
+    const h=[...bytes].map(x=>x.toString(16).padStart(2,"0")).join("");
+    return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20);
+  }
+  throw new Error("مرورگر امکان ساخت شناسه امن سفارش را ندارد. لطفاً مرورگر را به‌روز کنید.");
+}
+
+function getOrderRequestId(payload){
+  const key="dokanto_order_request_"+storeId;
+  const fingerprint=JSON.stringify(payload);
+  try{
+    const saved=JSON.parse(localStorage.getItem(key)||"null");
+    if(saved&&saved.fingerprint===fingerprint&&saved.id){
+      return saved.id;
+    }
+    const id=createRequestId();
+    localStorage.setItem(key,JSON.stringify({fingerprint,id}));
+    return id;
+  }catch(e){
+    if(e instanceof Error&&e.message.includes("شناسه امن"))throw e;
+    return createRequestId();
+  }
+}
+
+function clearOrderRequestId(){
+  try{localStorage.removeItem("dokanto_order_request_"+storeId);}catch(e){}
+}
+
 /* ثبت سفارش */
 
 el("checkoutForm").addEventListener("submit",async function(e){
@@ -1031,13 +1069,18 @@ el("checkoutForm").addEventListener("submit",async function(e){
   el("checkoutMessage").textContent="";
 
   try{
-    const result=await rpc("create_guest_order_v2",{
+    const orderPayload={
       p_store_id:storeId,
       p_customer_name:el("customerName").value.trim(),
       p_customer_phone:el("customerPhone").value.trim(),
       p_shipping_address:el("shippingAddress").value.trim(),
       p_items:items,
       p_discount_code:el("discountCode").value.trim()||null
+    };
+    const requestId=getOrderRequestId(orderPayload);
+    const result=await rpc("create_guest_order_v3",{
+      ...orderPayload,
+      p_request_id:requestId
     });
 
     let token=result;
@@ -1072,6 +1115,7 @@ el("checkoutForm").addEventListener("submit",async function(e){
 
     el("trackingInput").value=token;
 
+    clearOrderRequestId();
     cartItems={};
     saveCart();
     updateCart();
