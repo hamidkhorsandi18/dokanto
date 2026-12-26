@@ -105,6 +105,7 @@ DECLARE
   v_discount_amount numeric := 0;
   v_final_amount numeric;
   v_request_payload jsonb;
+  v_lock_product_id uuid;
 BEGIN
   IF p_request_id IS NULL THEN
     RAISE EXCEPTION 'شناسه درخواست الزامی است';
@@ -182,17 +183,18 @@ BEGIN
    * Acquire the same per-cart/per-product transaction locks as reserve_cart_item.
    * Sort product IDs so multi-item checkout requests acquire locks deterministically.
    */
-  PERFORM pg_catalog.pg_advisory_xact_lock(
-    pg_catalog.hashtextextended(
-      p_cart_id::text || ':' || q.product_id::text,
-      0
-    )
-  )
-  FROM (
-    SELECT DISTINCT (e.value->>'product_id')::uuid AS product_id
+  FOR v_lock_product_id IN
+    SELECT DISTINCT (e.value->>'product_id')::uuid
     FROM jsonb_array_elements(p_items) AS e(value)
-  ) AS q
-  ORDER BY q.product_id;
+    ORDER BY (e.value->>'product_id')::uuid
+  LOOP
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended(
+        p_cart_id::text || ':' || v_lock_product_id::text,
+        0
+      )
+    );
+  END LOOP;
 
   INSERT INTO public.orders (
     store_id,
