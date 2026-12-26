@@ -88,6 +88,48 @@ header{
 }
 .cart-btn:hover{background:var(--gold-light)}
 
+.khorsandi-ad{
+  max-width:1200px;
+  width:92%;
+  margin:16px auto 0;
+  padding:15px 20px;
+  border:1px solid #ffd0ad;
+  border-radius:16px;
+  background:linear-gradient(105deg,#101d32 0%,#1b304d 68%,#d95f0c 150%);
+  color:#fff;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  box-shadow:0 8px 24px rgba(16,29,50,.12);
+}
+.khorsandi-ad-label{
+  display:inline-block;
+  margin-left:8px;
+  padding:3px 9px;
+  border-radius:20px;
+  background:#ff791f;
+  color:#172033;
+  font-size:10px;
+  font-weight:800;
+}
+.khorsandi-ad strong{font-size:17px;color:#ffb16e}
+.khorsandi-ad p{font-size:12px;color:#f0f2f6;margin-top:2px}
+.khorsandi-ad-mark{
+  flex-shrink:0;
+  width:42px;height:42px;
+  border:1px solid #ffb16e;
+  border-radius:13px;
+  display:grid;place-items:center;
+  color:#ffb16e;font-size:22px;font-weight:900;
+}
+@media(max-width:600px){
+  .khorsandi-ad{padding:12px 14px;margin-top:11px}
+  .khorsandi-ad strong{font-size:14px}
+  .khorsandi-ad p{font-size:10px}
+  .khorsandi-ad-mark{width:36px;height:36px}
+}
+
 .hero-wrap{
   background:var(--cream);
   padding:22px 18px 65px;
@@ -491,6 +533,15 @@ footer strong{color:var(--gold-light)}
     </div>
   </div>
 </header>
+
+<section class="khorsandi-ad" aria-label="تبلیغ آرایشی و بهداشتی خرسندی">
+  <div>
+    <span class="khorsandi-ad-label">پیشنهاد ویژه</span>
+    <strong>آرایشی و بهداشتی خرسندی</strong>
+    <p>زیبایی و مراقبت، در کنار خریدی آسان</p>
+  </div>
+  <div class="khorsandi-ad-mark" aria-hidden="true">خ</div>
+</section>
 
 <section class="hero-wrap">
   <div class="hero">
