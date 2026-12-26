@@ -14,6 +14,7 @@ DECLARE
   v_old_quantity integer := 0;
   v_old_store_id uuid;
   v_old_expires_at timestamptz;
+  v_product_store_id uuid;
   v_delta integer;
   v_expires timestamptz;
 BEGIN
@@ -50,11 +51,13 @@ BEGIN
 
   -- Lock reservation first, then product. An expired reservation for this
   -- exact cart/product is restored here without running the global sweeper.
-  SELECT p.stock INTO v_stock
+  SELECT p.stock, p.store_id INTO v_stock, v_product_store_id
   FROM public.products p
-  WHERE p.id = p_product_id AND p.store_id = p_store_id
+  WHERE p.id = p_product_id
   FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'کالا پیدا نشد'; END IF;
+  IF NOT FOUND OR v_product_store_id <> p_store_id THEN
+    RAISE EXCEPTION 'کالا پیدا نشد یا متعلق به این فروشگاه نیست';
+  END IF;
 
   IF v_old_store_id IS NOT NULL AND v_old_expires_at <= now() THEN
     UPDATE public.products
@@ -205,9 +208,17 @@ BEGIN
    * Sort product IDs so multi-item checkout requests acquire locks deterministically.
    */
   FOR v_lock_product_id IN
-    SELECT DISTINCT (e.value->>'product_id')::uuid
-    FROM jsonb_array_elements(p_items) AS e(value)
-    ORDER BY (e.value->>'product_id')::uuid
+    SELECT ids.product_id
+    FROM (
+      SELECT DISTINCT (e.value->>'product_id')::uuid AS product_id
+      FROM jsonb_array_elements(p_items) AS e(value)
+      UNION
+      SELECT cr.product_id
+      FROM public.cart_reservations cr
+      WHERE cr.cart_id = p_cart_id
+        AND cr.store_id = p_store_id
+    ) AS ids
+    ORDER BY ids.product_id
   LOOP
     PERFORM pg_catalog.pg_advisory_xact_lock(
       pg_catalog.hashtextextended(
