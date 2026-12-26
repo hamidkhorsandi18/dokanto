@@ -475,6 +475,93 @@ footer strong{color:var(--gold-light)}
   .header-btn{padding:7px;font-size:9px}
   .logo{font-size:16px}
 }
+
+/* بهبودهای ظاهری مرحله تکمیل تجربه خرید */
+:focus-visible{
+  outline:3px solid #ff9a55;
+  outline-offset:3px;
+}
+.panel,.section-heading,.search-area,.filters,.products{
+  scroll-margin-top:100px;
+}
+.product{
+  display:flex;
+  flex-direction:column;
+  height:100%;
+}
+.product-image{
+  aspect-ratio:5/4;
+}
+.product-info{
+  display:flex;
+  flex-direction:column;
+  flex:1;
+}
+.stock-label{
+  display:flex;
+  align-items:center;
+  min-height:27px;
+  width:fit-content;
+  max-width:100%;
+  padding:3px 9px;
+  margin:0 0 11px;
+  border-radius:20px;
+  background:#eaf6ef;
+  font-weight:700;
+}
+.stock-label.out{
+  background:#fff0f0;
+}
+.add-button{
+  margin-top:auto;
+  min-height:42px;
+  box-shadow:0 3px 9px rgba(255,121,31,.13);
+}
+.add-button:focus-visible,.btn:focus-visible,.header-btn:focus-visible,
+.filter-btn:focus-visible,.mobile-nav button:focus-visible{
+  outline-offset:3px;
+}
+.filter-btn{
+  min-height:40px;
+}
+.search-area input{
+  min-height:36px;
+}
+.panel{
+  scroll-margin-top:90px;
+}
+@media(max-width:600px){
+  .hero-wrap{padding-bottom:48px}
+  .hero{
+    gap:12px;
+    min-height:180px;
+  }
+  .hero-content{min-width:0}
+  .hero-label{font-size:10px;padding:4px 10px}
+  .hero h1{line-height:1.45}
+  .hero-decoration{
+    width:64px;height:64px;flex:0 0 64px;
+    font-size:21px;
+  }
+  .section-heading{margin-top:20px}
+  .products{align-items:stretch}
+  .product{border-radius:15px}
+  .product-image{height:auto;aspect-ratio:1/1}
+  .product-info{padding:10px}
+  .stock-label{font-size:9px;padding:3px 7px}
+  .add-button{min-height:40px}
+  .panel{scroll-margin-top:76px}
+  .mobile-nav button{min-height:48px;justify-content:center}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    scroll-behavior:auto!important;
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.01ms!important;
+  }
+}
+
 </style>
 </head>
 <body>
