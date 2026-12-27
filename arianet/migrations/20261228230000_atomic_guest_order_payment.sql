@@ -35,6 +35,13 @@ BEGIN
   IF v_method NOT IN ('delivery', 'store_pickup') THEN
     RAISE EXCEPTION 'روش دریافت سفارش معتبر نیست';
   END IF;
+  IF v_method = 'store_pickup' AND NOT EXISTS (
+    SELECT 1 FROM public.stores
+    WHERE id = p_store_id AND is_active IS TRUE
+      AND accepts_store_pickup IS TRUE
+  ) THEN
+    RAISE EXCEPTION 'تحویل حضوری توسط این فروشگاه فعال نیست';
+  END IF;
   IF p_parts IS NULL OR jsonb_typeof(p_parts) IS DISTINCT FROM 'array'
      OR jsonb_array_length(p_parts) = 0 THEN
     RAISE EXCEPTION 'حداقل یک جزء پرداخت الزامی است';
