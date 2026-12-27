@@ -305,6 +305,13 @@ header{
 .add-button:hover{background:var(--navy);color:#fff}
 .add-button:disabled{background:#aaa;cursor:not-allowed}
 
+.store-ads{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:13px;margin:0 0 18px}
+.store-ad{background:#fff;border:1px solid var(--border);border-radius:15px;overflow:hidden;box-shadow:var(--shadow)}
+.store-ad img{display:block;width:100%;max-height:190px;object-fit:cover;background:#f3f5f8}
+.store-ad-content{padding:13px}
+.store-ad h3{font-size:14px;color:var(--navy);margin-bottom:5px}
+.store-ad p{font-size:12px;color:var(--muted);white-space:pre-wrap}
+.store-ad button{margin-top:10px;background:var(--gold);color:var(--navy);border:0;border-radius:9px;padding:8px 13px;font-weight:bold}
 .panel{
   background:white;
   border:1px solid var(--border);
@@ -603,6 +610,8 @@ footer strong{color:var(--gold-light)}
     <p style="font-size:12px;color:#788394">یکی از فروشگاه‌های فعال را انتخاب کنید تا محصولات همان فروشگاه نمایش داده شود.</p>
     <div id="availableStores" class="message">در حال دریافت فهرست فروشگاه‌ها...</div>
   </section>
+
+  <section id="storeAds" class="store-ads" aria-label="تبلیغات فروشگاه" hidden></section>
 
   <section id="trackingPanel" class="panel" hidden>
     <h2>پیگیری سفارش</h2>
@@ -1052,6 +1061,49 @@ function countCart(){
 
 /* دریافت اطلاعات فروشگاه */
 
+
+function makeAdEventId(){
+  if(window.crypto&&typeof window.crypto.randomUUID==="function")return window.crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{
+    const r=Math.random()*16|0;return (c==="x"?r:(r&3|8)).toString(16);
+  });
+}
+async function recordAdEvent(adId,eventType){
+  try{
+    const response=await fetch(API+"/rest/v1/rpc/record_public_ad_event",{
+      method:"POST",
+      headers:{"apikey":API_KEY,"Authorization":"Bearer "+API_KEY,"Content-Type":"application/json"},
+      body:JSON.stringify({p_ad_id:adId,p_store_id:storeId,p_event_type:eventType,p_event_id:makeAdEventId()})
+    });
+    if(!response.ok)throw new Error("ad event rejected");
+  }catch(error){console.debug("Ad analytics unavailable:",error.message)}
+}
+async function loadStoreAds(){
+  const box=el("storeAds");
+  box.hidden=true;box.innerHTML="";
+  if(storeSettings.ads_enabled!==true||!storeId)return;
+  try{
+    const response=await fetch(API+"/rest/v1/public_store_ads?select=ad_id,title,body,image_url,starts_at,ends_at&store_id=eq."+encodeURIComponent(storeId)+"&order=starts_at.desc",{headers:{"apikey":API_KEY}});
+    const ads=await readResponse(response);
+    if(!Array.isArray(ads)||!ads.length)return;
+    box.innerHTML=ads.map(ad=>{
+      const image=String(ad.image_url||"").trim();
+      const safeImage=image.startsWith("https://")||image.startsWith("http://");
+      const imageMarkup=safeImage?'<img loading="lazy" src="'+esc(image)+'" alt="'+esc(ad.title)+'">':"";
+      return '<article class="store-ad">'+imageMarkup+'<div class="store-ad-content"><h3>'+esc(ad.title)+'</h3><p>'+esc(ad.body||"")+'</p><button type="button" data-ad-click="'+esc(ad.ad_id)+'">مشاهده محصولات فروشگاه</button></div></article>';
+    }).join("");
+    box.hidden=false;
+    ads.forEach(ad=>recordAdEvent(ad.ad_id,"impression"));
+    box.querySelectorAll("[data-ad-click]").forEach(button=>button.addEventListener("click",()=>{
+      recordAdEvent(button.dataset.adClick,"click");
+      document.querySelector(".section-heading")?.scrollIntoView({behavior:"smooth",block:"start"});
+    }));
+  }catch(error){
+    box.hidden=true;box.innerHTML="";
+    console.debug("Store ads unavailable:",error.message);
+  }
+}
+
 async function loadStore(){
   try{
     const url=API+
@@ -1108,6 +1160,7 @@ async function loadStore(){
     }
     updateFulfillmentUI();
     renderStoreContactActions();
+    await loadStoreAds();
 
     await ensureGuestCart();
     await loadProducts();
