@@ -105,7 +105,7 @@
 <section id="ordersTab" class="panel hidden"><h2>سفارش‌های فروشگاه</h2><input id="orderSearch" placeholder="جست‌وجو با نام، موبایل یا کد سفارش"><div id="ordersList" class="muted">در حال دریافت سفارش‌ها…</div></section>
 <section id="paymentsTab" class="panel hidden">
   <h2>پرداخت‌ها و دفتر اعتبار</h2>
-  <div class="notice">این بخش فعلاً برای مشاهده وضعیت اجزای پرداخت و حساب‌های اعتباری است. تأیید یا رد مالی تا تکمیل و آزمایش توابع امن سرور فعال نمی‌شود.</div>
+  <div id="paymentCapabilityNotice" class="notice">در حال بررسی دسترسی امن عملیات مالی…</div>
   <h3>اجزای پرداخت سفارش‌ها</h3><div id="paymentActionMsg"></div><div id="paymentPartsList" class="muted">در حال دریافت…</div>
   <h3>چک‌های صیادی</h3><div id="chequesList" class="muted">در حال دریافت…</div>
   <h3>حساب‌های اعتباری مشتریان</h3><div id="creditAccountsList" class="muted">در حال دریافت…</div>
@@ -471,6 +471,12 @@ async function addProduct(e){
   finally{submit.disabled=false;submit.textContent=editingProductId?"ذخیره تغییرات":"ذخیره کالا";}
 }
 function renderPayments(){
+  const capabilityNotice=$("paymentCapabilityNotice");
+  if(capabilityNotice){
+    capabilityNotice.textContent=creditBalanceReady
+      ?"توابع امن مالی در دسترس هستند؛ عملیات بررسی فقط برای پرداخت‌های متعلق به همین فروشگاه نمایش داده می‌شود."
+      :"عملیات تأیید و رد مالی موقتاً غیرفعال است؛ تا زمانی که دسترسی توابع امن مالی سرور تأیید نشود، هیچ تغییری در پرداخت ثبت نمی‌شود.";
+  }
   const method={transfer:"کارت‌به‌کارت",cheque:"چک صیادی",store_credit:"اعتبار فروشگاه"};
   const status={pending:"در انتظار بررسی",submitted:"ارسال شده",approved:"تأیید شده",accepted:"تأیید شده و در انتظار وصول",rejected:"رد شده",due:"سررسیدنشده",settled:"تسویه‌شده",cleared:"وصول‌شده",bounced:"برگشت‌خورده",cancelled:"لغوشده"};
   $("paymentPartsList").innerHTML=paymentParts.length?paymentParts.map(part=>{
@@ -478,13 +484,13 @@ function renderPayments(){
     const receipt=paymentReceipts.find(r=>r.payment_part_id===part.id&&r.status==="pending");
     const cheque=cheques.find(c=>c.payment_part_id===part.id);
     let actions="";
-    if(part.method==="transfer"&&part.status==="submitted"&&receipt){
+    if(creditBalanceReady&&part.method==="transfer"&&part.status==="submitted"&&receipt){
       actions='<button type="button" class="light review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="approve">تأیید رسید</button><button type="button" class="danger review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="reject">رد رسید</button>';
-    }else if(part.method==="cheque"&&part.status==="pending"&&cheque?.status==="submitted"){
+    }else if(creditBalanceReady&&part.method==="cheque"&&part.status==="pending"&&cheque?.status==="submitted"){
       actions='<button type="button" class="light review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="approve">تأیید چک</button><button type="button" class="danger review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="reject">رد چک</button>';
-    }else if(part.method==="cheque"&&part.status==="due"&&cheque?.status==="accepted"){
+    }else if(creditBalanceReady&&part.method==="cheque"&&part.status==="due"&&cheque?.status==="accepted"){
       actions='<button type="button" class="light cheque-status-btn" data-id="'+escapeHtml(part.id)+'" data-status="cleared">ثبت وصول چک</button><button type="button" class="danger cheque-status-btn" data-id="'+escapeHtml(part.id)+'" data-status="bounced">ثبت برگشت چک</button>';
-    }else if(part.method==="store_credit"&&part.status==="pending"){
+    }else if(creditBalanceReady&&part.method==="store_credit"&&part.status==="pending"){
       actions='<button type="button" class="light review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="approve">تأیید اعتبار</button><button type="button" class="danger review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="reject">رد اعتبار</button>';
     }
     return '<article class="item"><div class="row"><b>'+escapeHtml(method[part.method]||part.method)+'</b><span class="badge">'+escapeHtml(status[part.status]||part.status)+'</span></div>'+
@@ -541,7 +547,6 @@ async function reviewPaymentPart(id,decision){
   const note=prompt(decision==="approve"?"توضیح تأیید (اختیاری)":"دلیل رد (اختیاری)","") ;
   if(note===null)return;
   try{
-    await request("/rest/v1/rpc/expire_guest_credit_reservations_v1",{method:"POST",body:"{}"});
     await request("/rest/v1/rpc/review_order_payment_part_v1",{
       method:"POST",
       body:JSON.stringify({p_payment_part_id:id,p_decision:decision,p_review_note:note.trim()||null})
