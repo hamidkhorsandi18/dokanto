@@ -45,7 +45,11 @@
 <section id="addTab" class="panel hidden"><h2>افزودن کالای جدید</h2><form id="productForm">
 <div class="formgrid"><div><label>نام کالا</label><input id="pName" required maxlength="120"></div><div><label>قیمت (تومان)</label><input id="pPrice" type="number" min="1" required></div><div><label>موجودی</label><input id="pStock" type="number" min="0" value="0" required></div><div><label>درصد تخفیف (اختیاری)</label><input id="pDiscount" type="number" min="0" max="100" value="0"></div></div>
 <label>توضیحات</label><textarea id="pDescription" rows="3"></textarea>
-<label>نشانی تصویر (فعلاً اختیاری)</label><input id="pImage" type="url" placeholder="مرحله بعد: انتخاب عکس از گالری و دوربین">
+<label>تصویر کالا (اختیاری)</label>
+<input id="pImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+<div class="muted">از گالری عکس انتخاب کنید یا با دوربین گوشی عکس بگیرید. حداکثر حجم: ۱۰ مگابایت.</div>
+<img id="pImagePreview" class="hidden" alt="پیش‌نمایش تصویر کالا" style="max-width:180px;max-height:180px;object-fit:contain;border-radius:12px;margin:8px 0">
+<label>یا نشانی اینترنتی تصویر</label><input id="pImage" type="url" placeholder="https://...">
 <button class="gold">ذخیره کالا</button><div id="productMsg"></div></form></section>
 </section>
 </main>
@@ -53,7 +57,7 @@
 <script>
 const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 const KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
-let session=null,stores=[],storeId=null,products=[],orders=[];
+let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[];
 const $=id=>document.getElementById(id);
 function headers(extra={}){return {apikey:KEY,Authorization:"Bearer "+(session?.access_token||KEY),"Content-Type":"application/json",...extra}}
 async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{...headers(),...(options.headers||{})}});const t=await r.text();let data;try{data=t?JSON.parse(t):null}catch{data=t}if(!r.ok)throw new Error(data?.message||data?.msg||data?.hint||("خطای سرور: "+r.status));return data}
@@ -61,7 +65,7 @@ function message(id,text,type="err"){ $(id).innerHTML='<div class="msg '+type+'"
 function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function login(e){e.preventDefault();$("loginMsg").innerHTML="";const identity=$("loginId").value.trim(),password=$("password").value;try{let body;if(identity.includes("@"))body={email:identity,password};else body={phone:identity,password};const data=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify(body)});if(!data?.access_token)throw new Error("ورود انجام نشد؛ اطلاعات را بررسی کنید.");session=data;sessionStorage.setItem("dokanto_seller_session",JSON.stringify(data));await enterApp()}catch(err){message("loginMsg",err.message)}}
 async function restore(){try{const raw=sessionStorage.getItem("dokanto_seller_session");if(raw){session=JSON.parse(raw);await enterApp()}}catch(e){logout()}}
-async function enterApp(){const u=await request("/auth/v1/user");$("userLabel").textContent=u.email||u.phone||"حساب فروشنده";$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");await loadStores()}
+async function enterApp(){const u=await request("/auth/v1/user");sellerUserId=u.id;$("userLabel").textContent=u.email||u.phone||"حساب فروشنده";$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");await loadStores()}
 function logout(){session=null;sessionStorage.removeItem("dokanto_seller_session");$("appView").classList.add("hidden");$("logoutBtn").classList.add("hidden");$("loginView").classList.remove("hidden")}
 async function loadStores(){stores=await request("/rest/v1/stores?select=id,name,description,is_active,accepts_store_pickup,show_stock&is_active=eq.true&order=created_at.desc");if(!Array.isArray(stores)||!stores.length){storeId=null;$("storeSelect").innerHTML='<option value="">فروشگاه فعال برای این حساب پیدا نشد</option>';$("storeInfo").textContent="برای ثبت کالا ابتدا یک فروشگاه فعال لازم است.";return}const preferred="6d28c532-3cb8-4593-867a-f7629b9e3eb0";const previous=storeId;$("storeSelect").innerHTML=stores.map(s=>'<option value="'+s.id+'">'+escapeHtml(s.name||"فروشگاه بدون نام")+'</option>').join("");storeId=stores.some(s=>s.id===previous)?previous:(stores.some(s=>s.id===preferred)?preferred:stores[0].id);$("storeSelect").value=storeId;await loadAll()}
 async function selectStore(){storeId=$("storeSelect").value;await loadAll()}
@@ -76,8 +80,43 @@ function orderActions(o){const opts={pending:[["confirmed","تأیید سفار�
 async function changeStatus(id,status){try{await request("/rest/v1/rpc/update_order_status",{method:"POST",body:JSON.stringify({p_order_id:id,p_new_status:status,p_reason:null})});await loadAll()}catch(e){const box=$("ordersList");let note=$("ordersError");if(!note){note=document.createElement("div");note.id="ordersError";note.className="msg err";box.prepend(note)}note.textContent=e.message||"تغییر وضعیت سفارش انجام نشد."}}
 async function saveStockDisplay(enabled){try{await request("/rest/v1/stores?id=eq."+storeId,{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({show_stock:enabled})});const st=stores.find(x=>x.id===storeId);if(st)st.show_stock=enabled;message("stockDisplayMsg",enabled?"نمایش تعداد موجودی برای مشتریان فعال شد.":"نمایش تعداد موجودی برای مشتریان غیرفعال شد.","ok")}catch(e){$("showStockToggle").checked=!enabled;message("stockDisplayMsg",e.message)}}
 async function toggleProduct(id,active){try{await request("/rest/v1/products?id=eq."+id,{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({is_active:active})});await loadAll()}catch(e){alert(e.message)}}
-async function addProduct(e){e.preventDefault();$("productMsg").innerHTML="";try{const payload={store_id:storeId,name:$("pName").value.trim(),price:Number($("pPrice").value),stock:Number($("pStock").value),discount_percent:Number($("pDiscount").value||0),description:$("pDescription").value.trim()||null,image_url:$("pImage").value.trim()||null,is_active:true};await request("/rest/v1/products",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify(payload)});$("productForm").reset();$("pStock").value=0;$("pDiscount").value=0;message("productMsg","کالا با موفقیت ثبت شد.","ok");await loadAll();showTab("products")}catch(e){message("productMsg",e.message)}}
+async function uploadProductImage(file){
+  if(!sellerUserId)throw new Error("شناسه حساب فروشنده پیدا نشد؛ دوباره وارد شوید.");
+  const allowed={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"};
+  const ext=allowed[file.type];
+  if(!ext)throw new Error("فرمت تصویر باید JPG، PNG، WEBP یا GIF باشد.");
+  if(file.size<1||file.size>10*1024*1024)throw new Error("حجم تصویر باید کمتر از ۱۰ مگابایت باشد.");
+  const path=sellerUserId+"/"+storeId+"/"+crypto.randomUUID()+"."+ext;
+  const encodedPath=path.split("/").map(encodeURIComponent).join("/");
+  const response=await fetch(API+"/storage/v1/object/dokanto-products/"+encodedPath,{
+    method:"POST",
+    headers:{apikey:KEY,Authorization:"Bearer "+session.access_token,"Content-Type":file.type,"x-upsert":"false"},
+    body:file
+  });
+  const raw=await response.text();
+  if(!response.ok){
+    let detail=raw;try{const j=JSON.parse(raw);detail=j.message||j.error||j.msg||raw}catch{}
+    throw new Error("بارگذاری تصویر ناموفق بود: "+detail);
+  }
+  return API+"/storage/v1/object/public/dokanto-products/"+encodedPath;
+}
+async function addProduct(e){
+  e.preventDefault();$("productMsg").innerHTML="";
+  const submit=$("productForm").querySelector("button[type=submit],button:not([type])");
+  if(submit){submit.disabled=true;submit.textContent="در حال ذخیره…";}
+  try{
+    const file=$("pImageFile").files?.[0];
+    const imageUrl=file?await uploadProductImage(file):($("pImage").value.trim()||null);
+    const payload={store_id:storeId,name:$("pName").value.trim(),price:Number($("pPrice").value),stock:Number($("pStock").value),discount_percent:Number($("pDiscount").value||0),description:$("pDescription").value.trim()||null,image_url:imageUrl,is_active:true};
+    await request("/rest/v1/products",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify(payload)});
+    $("productForm").reset();$("pStock").value=0;$("pDiscount").value=0;$("pImagePreview").classList.add("hidden");
+    message("productMsg","کالا با موفقیت ثبت شد.","ok");await loadAll();showTab("products");
+  }catch(e){message("productMsg",e.message)}
+  finally{if(submit){submit.disabled=false;submit.textContent="ذخیره کالا";}}
+}
 function showTab(tab){["products","orders","add"].forEach(x=>$(x+"Tab").classList.toggle("hidden",x!==tab));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab))}
-$("loginForm").addEventListener("submit",login);$("productForm").addEventListener("submit",addProduct);restore();
+$("loginForm").addEventListener("submit",login);$("productForm").addEventListener("submit",addProduct);
+$("pImageFile").addEventListener("change",()=>{const file=$("pImageFile").files?.[0];const preview=$("pImagePreview");if(!file){preview.classList.add("hidden");preview.removeAttribute("src");return;}preview.src=URL.createObjectURL(file);preview.classList.remove("hidden");});
+restore();
 </script>
 </body></html>
