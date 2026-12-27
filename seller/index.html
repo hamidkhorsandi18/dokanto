@@ -472,7 +472,7 @@ async function addProduct(e){
 }
 function renderPayments(){
   const method={transfer:"کارت‌به‌کارت",cheque:"چک صیادی",store_credit:"اعتبار فروشگاه"};
-  const status={pending:"در انتظار بررسی",submitted:"ارسال شده",approved:"تأیید شده",rejected:"رد شده",due:"سررسیدنشده",settled:"تسویه‌شده",cancelled:"لغوشده"};
+  const status={pending:"در انتظار بررسی",submitted:"ارسال شده",approved:"تأیید شده",accepted:"تأیید شده و در انتظار وصول",rejected:"رد شده",due:"سررسیدنشده",settled:"تسویه‌شده",cleared:"وصول‌شده",bounced:"برگشت‌خورده",cancelled:"لغوشده"};
   $("paymentPartsList").innerHTML=paymentParts.length?paymentParts.map(part=>{
     const order=orders.find(o=>o.id===part.order_id);
     const receipt=paymentReceipts.find(r=>r.payment_part_id===part.id&&r.status==="pending");
