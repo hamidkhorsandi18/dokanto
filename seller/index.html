@@ -29,7 +29,7 @@
 <div class="row"><div><h2 style="margin:0">داشبورد فروشنده</h2><div class="muted" id="userLabel"></div></div><button class="light" onclick="loadAll()">به‌روزرسانی</button></div>
 <label for="storeSelect">انتخاب فروشگاه</label><select id="storeSelect" onchange="selectStore()"></select>
 <div id="storeInfo" class="muted"></div>
-<section class="item">
+<section id="storeProfilePanel" class="item hidden">
   <h3>ویرایش اطلاعات فروشگاه</h3>
   <form id="storeProfileForm">
     <label>نام فروشگاه</label><input id="editStoreName" required maxlength="120">
@@ -132,9 +132,11 @@ async function loadStores(){
     $("storeSelect").innerHTML='<option value="">هنوز فروشگاهی ندارید</option>';
     $("storeInfo").textContent="برای شروع، اطلاعات فروشگاه خود را ثبت کنید.";
     $("storeSetupPanel").classList.remove("hidden");
+    $("storeProfilePanel").classList.add("hidden");
     return;
   }
   $("storeSetupPanel").classList.add("hidden");
+  $("storeProfilePanel").classList.remove("hidden");
   const preferred="6d28c532-3cb8-4593-867a-f7629b9e3eb0";
   const previous=storeId;
   $("storeSelect").innerHTML=stores.map(st=>'<option value="'+st.id+'">'+escapeHtml(st.name||"فروشگاه بدون نام")+(st.is_active?"":" (غیرفعال)")+'</option>').join("");
