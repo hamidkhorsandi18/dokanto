@@ -1,0 +1,7 @@
+-- ARCHIVED: intentionally disabled; do not execute or restore as an active migration.
+-- Original SQL preserved at: docs/drafts/migration-archive/20261227140000_payment_parts_cheques_credit_ledger.sql.txt
+-- Reason: the live database already contains the financial objects and policies,
+-- but this file is absent from Arianet's applied migration ledger.
+-- The 13:00 and 14:00 variants conflict (numeric(14,0) vs numeric(14,2)).
+-- Replaying either is unsafe. See docs/10-live-financial-migration-reconciliation.md.
+-- No live database changes are performed by this file.
