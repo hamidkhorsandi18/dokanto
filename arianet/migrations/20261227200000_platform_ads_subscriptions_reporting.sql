@@ -651,3 +651,110 @@ REVOKE ALL ON FUNCTION public.management_list_complaints() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.management_set_complaint_status(uuid,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.management_list_complaints() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.management_set_complaint_status(uuid,text,text) TO authenticated;
+
+
+-- Central management of store-scoped discount codes.
+CREATE OR REPLACE FUNCTION public.management_list_discount_codes()
+RETURNS TABLE (
+  id uuid, store_id uuid, store_name text, code text,
+  discount_type text, discount_value numeric, min_order_amount numeric,
+  max_discount_amount numeric, usage_limit integer, usage_count integer,
+  starts_at timestamptz, expires_at timestamptz, is_active boolean, created_at timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public', 'auth'
+AS $function$
+BEGIN
+  IF (auth.jwt() -> 'app_metadata' ->> 'dokanto_role') IS DISTINCT FROM 'platform_admin' THEN
+    RAISE EXCEPTION 'اجازه دسترسی مدیریت دکانتو را ندارید';
+  END IF;
+  RETURN QUERY
+  SELECT d.id, d.store_id, s.name, d.code, d.discount_type, d.discount_value,
+         d.min_order_amount, d.max_discount_amount, d.usage_limit, d.usage_count,
+         d.starts_at, d.expires_at, d.is_active, d.created_at
+  FROM public.discount_codes AS d
+  JOIN public.stores AS s ON s.id = d.store_id
+  ORDER BY d.created_at DESC
+  LIMIT 500;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.management_save_discount_code(
+  p_discount_id uuid,
+  p_store_id uuid,
+  p_code text,
+  p_discount_type text,
+  p_discount_value numeric,
+  p_min_order_amount numeric,
+  p_max_discount_amount numeric,
+  p_usage_limit integer,
+  p_starts_at timestamptz,
+  p_expires_at timestamptz,
+  p_is_active boolean
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public', 'auth'
+AS $function$
+DECLARE
+  v_id uuid;
+  v_code text := upper(trim(coalesce(p_code,'')));
+BEGIN
+  IF (auth.jwt() -> 'app_metadata' ->> 'dokanto_role') IS DISTINCT FROM 'platform_admin' THEN
+    RAISE EXCEPTION 'اجازه دسترسی مدیریت دکانتو را ندارید';
+  END IF;
+  IF p_store_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.stores WHERE id = p_store_id
+  ) THEN
+    RAISE EXCEPTION 'فروشگاه انتخاب‌شده پیدا نشد';
+  END IF;
+  IF length(v_code) < 3 OR length(v_code) > 40 OR v_code ~ '[[:space:]]'
+     OR p_discount_type IS NULL OR p_discount_type NOT IN ('percent','fixed')
+     OR p_discount_value IS NULL OR p_discount_value <= 0
+     OR (p_discount_type = 'percent' AND p_discount_value > 100)
+     OR p_min_order_amount IS NULL OR p_min_order_amount < 0
+     OR (p_max_discount_amount IS NOT NULL AND p_max_discount_amount < 0)
+     OR (p_usage_limit IS NOT NULL AND p_usage_limit < 0)
+     OR (p_starts_at IS NOT NULL AND p_expires_at IS NOT NULL AND p_expires_at <= p_starts_at)
+     OR p_is_active IS NULL THEN
+    RAISE EXCEPTION 'اطلاعات کد تخفیف معتبر نیست';
+  END IF;
+
+  IF p_discount_id IS NULL THEN
+    INSERT INTO public.discount_codes (
+      store_id, code, discount_type, discount_value,
+      min_order_amount, max_discount_amount, usage_limit,
+      starts_at, expires_at, is_active
+    ) VALUES (
+      p_store_id, v_code, p_discount_type, p_discount_value,
+      p_min_order_amount, p_max_discount_amount, p_usage_limit,
+      p_starts_at, p_expires_at, p_is_active
+    )
+    RETURNING id INTO v_id;
+  ELSE
+    UPDATE public.discount_codes
+    SET code = v_code,
+        discount_type = p_discount_type,
+        discount_value = p_discount_value,
+        min_order_amount = p_min_order_amount,
+        max_discount_amount = p_max_discount_amount,
+        usage_limit = p_usage_limit,
+        starts_at = p_starts_at,
+        expires_at = p_expires_at,
+        is_active = p_is_active
+    WHERE id = p_discount_id AND store_id = p_store_id
+    RETURNING id INTO v_id;
+    IF v_id IS NULL THEN
+      RAISE EXCEPTION 'کد تخفیف پیدا نشد یا متعلق به این فروشگاه نیست';
+    END IF;
+  END IF;
+  RETURN v_id;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.management_list_discount_codes() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.management_save_discount_code(uuid,uuid,text,text,numeric,numeric,numeric,integer,timestamptz,timestamptz,boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.management_list_discount_codes() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.management_save_discount_code(uuid,uuid,text,text,numeric,numeric,numeric,integer,timestamptz,timestamptz,boolean) TO authenticated;
