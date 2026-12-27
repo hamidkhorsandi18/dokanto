@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101d32">
+<title>مدیریت دکانتو</title>
+<style>
+:root{--navy:#101d32;--navy2:#1c304b;--gold:#d8aa4b;--bg:#f3f5f8;--ink:#25344a;--muted:#738094;--line:#e4e9ef;--green:#21845b;--red:#b84545}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,Arial,sans-serif;line-height:1.8}button,input{font:inherit}button{border:0;border-radius:10px;padding:10px 14px;background:var(--navy);color:#fff;cursor:pointer}button.gold{background:var(--gold);color:#172238}button.light{background:#edf1f6;color:var(--navy)}button.danger{background:#fff0f0;color:var(--red)}button:disabled{opacity:.55;cursor:not-allowed}input{border:1px solid var(--line);border-radius:10px;padding:11px;background:#fff;color:var(--ink);width:100%;margin:5px 0 12px}.top{background:var(--navy);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}.brand{font-size:21px;font-weight:900;color:var(--gold)}.wrap{max-width:1100px;margin:22px auto;padding:0 14px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:15px;box-shadow:0 7px 24px #101d3209}.login{max-width:430px;margin:9vh auto}.muted{font-size:13px;color:var(--muted)}.hidden{display:none!important}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.stat{background:#f7f8fb;border-radius:12px;padding:14px}.stat b{display:block;font-size:23px;color:var(--navy)}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.store{border:1px solid var(--line);border-radius:13px;padding:15px;margin:11px 0}.store h3{margin:0}.flags{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.flag{display:flex;gap:8px;align-items:center;background:#f7f8fa;border-radius:9px;padding:9px;font-size:13px}.flag input{width:auto;margin:0}.badge{font-size:12px;padding:3px 9px;border-radius:20px;background:#eef2f6}.badge.green{background:#e8f6ef;color:var(--green)}.badge.red{background:#fff0f0;color:var(--red)}.msg{padding:10px;border-radius:9px;margin:10px 0;font-size:13px}.err{background:#fff0f0;color:var(--red)}.ok{background:#e8f6ef;color:var(--green)}footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
+@media(max-width:650px){.grid{grid-template-columns:1fr 1fr}.flags{grid-template-columns:1fr 1fr}.wrap{margin:14px auto}.panel{padding:14px}.top{padding:11px 13px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><div class="brand">DOKANTO | دکانتو</div><small>پنل مدیریت مرکزی</small></div>
+  <button id="logoutBtn" class="light hidden" type="button">خروج</button>
+</header>
+<main class="wrap">
+  <section id="loginView" class="panel login">
+    <h1 style="margin-top:0">ورود مدیریت</h1>
+    <p class="muted">فقط حساب‌هایی با دسترسی امن مدیریت مرکزی می‌توانند وارد این بخش شوند.</p>
+    <form id="loginForm">
+      <label>ایمیل یا شماره موبایل</label><input id="loginId" autocomplete="username" required>
+      <label>رمز عبور</label><input id="password" type="password" autocomplete="current-password" required>
+      <button class="gold" style="width:100%">ورود</button>
+    </form>
+    <div id="loginMsg"></div>
+  </section>
+  <section id="appView" class="hidden">
+    <div class="panel">
+      <div class="row"><div><h2 style="margin:0">مدیریت فروشگاه‌ها</h2><div id="adminLabel" class="muted"></div></div><button id="refreshBtn" class="light" type="button">به‌روزرسانی</button></div>
+      <p class="muted">فعال‌سازی فروشگاه و کنترل نمایش دکمه تماس، واتساپ و تبلیغات از این بخش انجام می‌شود. تبلیغات به موقعیت جغرافیایی وابسته نیست.</p>
+      <input id="searchInput" placeholder="جست‌وجو با نام یا شناسه فروشگاه">
+      <div id="pageMsg"></div>
+    </div>
+    <div class="grid">
+      <div class="stat"><span class="muted">کل فروشگاه‌ها</span><b id="totalStores">۰</b></div>
+      <div class="stat"><span class="muted">فروشگاه‌های فعال</span><b id="activeStores">۰</b></div>
+      <div class="stat"><span class="muted">غیرفعال‌ها</span><b id="inactiveStores">۰</b></div>
+    </div>
+    <section class="panel"><div id="storesList" class="muted">در حال دریافت فروشگاه‌ها…</div></section>
+    <div id="platformModuleNotice" class="msg" style="background:#fff8e8;color:#75551a">بخش تبلیغات، اشتراک‌ها، گزارش‌ها، شکایت‌ها و کدهای تخفیف پس از نصب مهاجرت امن مدیریت فعال می‌شود.</div>
+    <section id="platformModules" class="hidden">
+      <div class="grid" id="overviewGrid">
+        <div class="stat"><span class="muted">کل محصولات</span><b id="overviewProducts">۰</b></div>
+        <div class="stat"><span class="muted">کل سفارش‌ها</span><b id="overviewOrders">۰</b></div>
+        <div class="stat"><span class="muted">سفارش‌های در انتظار</span><b id="overviewPending">۰</b></div>
+        <div class="stat"><span class="muted">درآمد سفارش‌های پرداخت‌شده</span><b id="overviewRevenue">۰</b><small>تومان</small></div>
+        <div class="stat"><span class="muted">اشتراک‌های فعال</span><b id="overviewSubscriptions">۰</b></div>
+        <div class="stat"><span class="muted">اشتراک‌های منقضی</span><b id="overviewExpired">۰</b></div>
+      </div>
+      <section class="panel">
+        <h2>مدیریت تبلیغات</h2>
+        <p class="muted">تبلیغ فقط در فروشگاه‌های انتخاب‌شده و در بازه زمانی تعیین‌شده نمایش داده می‌شود؛ نمایش تبلیغ به موقعیت جغرافیایی وابسته نیست. آمار نمایش و کلیک تقریبی است و برای محاسبه مالی استفاده نشود.</p>
+        <form id="adForm">
+          <input id="adId" type="hidden">
+          <label>عنوان تبلیغ</label><input id="adTitle" maxlength="140" required>
+          <label>متن تبلیغ</label><input id="adBody">
+          <label>نشانی تصویر تبلیغ</label><input id="adImage" type="url" placeholder="https://...">
+          <label>یا انتخاب تصویر از گالری / دوربین</label><input id="adImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+          <div class="grid">
+            <div><label>شروع نمایش</label><input id="adStarts" type="datetime-local" required></div>
+            <div><label>پایان نمایش</label><input id="adEnds" type="datetime-local" required></div>
+          </div>
+          <label class="flag"><input id="adActive" type="checkbox"> تبلیغ فعال باشد</label>
+          <div class="muted">فروشگاه‌های نمایش‌دهنده</div><div id="adStoreChoices" class="flags"></div>
+          <div class="row"><button class="gold" type="submit">ذخیره تبلیغ</button><button id="adReset" class="light" type="button">پاک‌کردن فرم</button></div>
+        </form>
+        <div id="adMsg"></div><div id="adsList"></div>
+      </section>
+      <section class="panel">
+        <h2>اشتراک سالانه فروشگاه‌ها</h2>
+        <form id="subscriptionForm">
+          <label>فروشگاه</label><select id="subscriptionStore" required></select>
+          <label>نوع پلن</label><select id="subscriptionPlan"><option value="annual_basic">سالانه پایه</option><option value="annual_plus">سالانه پیشرفته</option></select>
+          <label>مبلغ (تومان)</label><input id="subscriptionAmount" type="number" min="0" step="1" required>
+          <div class="grid">
+            <div><label>شروع اشتراک</label><input id="subscriptionStarts" type="datetime-local" required></div>
+            <div><label>پایان اشتراک</label><input id="subscriptionEnds" type="datetime-local" required></div>
+          </div>
+          <label>وضعیت</label><select id="subscriptionStatus"><option value="pending">در انتظار</option><option value="active">فعال</option><option value="expired">منقضی</option><option value="cancelled">لغوشده</option></select>
+          <label>یادداشت</label><input id="subscriptionNotes">
+          <button class="gold" type="submit">ثبت اشتراک</button>
+        </form>
+        <div id="subscriptionMsg"></div><div id="subscriptionsList"></div>
+      </section>
+      <section class="panel">
+        <h2>مدیریت کدهای تخفیف</h2>
+        <form id="discountForm">
+          <input id="discountId" type="hidden">
+          <label>فروشگاه</label><select id="discountStore" required></select>
+          <label>کد تخفیف</label><input id="discountCode" required minlength="3" maxlength="40" placeholder="مثلاً DOKANTO20">
+          <div class="grid">
+            <div><label>نوع تخفیف</label><select id="discountType"><option value="percent">درصدی</option><option value="fixed">مبلغ ثابت (تومان)</option></select></div>
+            <div><label>مقدار تخفیف</label><input id="discountValue" type="number" min="1" step="1" required></div>
+            <div><label>حداقل مبلغ سفارش (تومان)</label><input id="discountMin" type="number" min="0" step="1" value="0" required></div>
+            <div><label>سقف تخفیف (اختیاری)</label><input id="discountMax" type="number" min="0" step="1"></div>
+            <div><label>سقف تعداد استفاده (اختیاری)</label><input id="discountLimit" type="number" min="0" step="1"></div>
+            <div><label>شروع اعتبار (اختیاری)</label><input id="discountStarts" type="datetime-local"></div>
+            <div><label>پایان اعتبار (اختیاری)</label><input id="discountEnds" type="datetime-local"></div>
+          </div>
+          <label class="flag"><input id="discountActive" type="checkbox" checked> کد تخفیف فعال باشد</label>
+          <div class="row"><button class="gold" type="submit">ذخیره کد تخفیف</button><button id="discountReset" class="light" type="button">پاک‌کردن فرم</button></div>
+        </form>
+        <div id="discountMsg"></div><div id="discountCodesList"></div>
+      </section>
+      <section class="panel">
+        <h2>رسیدگی به شکایت مشتریان</h2>
+        <p class="muted">شکایت فقط پس از تأیید کد رهگیری سفارش و شماره موبایل مشتری ثبت می‌شود.</p>
+        <div id="complaintsList" class="muted">در حال دریافت شکایت‌ها…</div>
+      </section>
+    </section>
+  </section>
+</main>
+<footer>طراحی و توسعه توسط حمیدرضا خرسندی شکیب | DOKANTO</footer>
+<script>
+const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
+const KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
+let session=null,adminUser=null,stores=[];
+const $=id=>document.getElementById(id);
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function headers(extra={}){return {apikey:KEY,Authorization:"Bearer "+(session?.access_token||KEY),"Content-Type":"application/json",...extra}}
+async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{...headers(),...(options.headers||{})}});const raw=await r.text();let data;try{data=raw?JSON.parse(raw):null}catch{data=raw}if(!r.ok)throw new Error(data?.message||data?.msg||data?.hint||("خطای سرور: "+r.status));return data}
+function msg(id,text,type="err"){$(id).innerHTML='<div class="msg '+type+'">'+esc(text)+'</div>'}
+async function login(e){e.preventDefault();$("loginMsg").innerHTML="";const identity=$("loginId").value.trim(),password=$("password").value;try{const body=identity.includes("@")?{email:identity,password}:{phone:identity,password};const data=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify(body)});if(!data?.access_token)throw new Error("ورود انجام نشد.");session=data;sessionStorage.setItem("dokanto_management_session",JSON.stringify(data));await enterApp()}catch(error){msg("loginMsg",error.message)}}
+async function enterApp(){const user=await request("/auth/v1/user");if(user?.app_metadata?.dokanto_role!=="platform_admin"){logout();throw new Error("این حساب دسترسی مدیریت مرکزی ندارد. نقش امن platform_admin باید توسط مدیر سامانه برای حساب فعال شود.")}adminUser=user;$("adminLabel").textContent=user.email||user.phone||"مدیر سامانه";$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");await loadStores()}
+async function restore(){try{const raw=sessionStorage.getItem("dokanto_management_session");if(raw){session=JSON.parse(raw);await enterApp()}}catch(error){logout();msg("loginMsg",error.message)}}
+function logout(){session=null;adminUser=null;sessionStorage.removeItem("dokanto_management_session");$("appView").classList.add("hidden");$("logoutBtn").classList.add("hidden");$("loginView").classList.remove("hidden")}
+async function loadStores(){try{const result=await request("/rest/v1/rpc/management_list_stores",{method:"POST",body:"{}"});stores=Array.isArray(result)?result:[];$("totalStores").textContent=stores.length.toLocaleString("fa-IR");$("activeStores").textContent=stores.filter(s=>s.is_active).length.toLocaleString("fa-IR");$("inactiveStores").textContent=stores.filter(s=>!s.is_active).length.toLocaleString("fa-IR");renderStores();$("pageMsg").innerHTML=""}catch(error){msg("pageMsg",error.message);$("storesList").textContent="دریافت فهرست فروشگاه‌ها ناموفق بود."}}
+function renderStores(){const q=$("searchInput").value.trim().toLowerCase();const filtered=stores.filter(s=>!q||String(s.name||"").toLowerCase().includes(q)||String(s.id||"").toLowerCase().includes(q));$("storesList").innerHTML=filtered.length?filtered.map(s=>`
+  <article class="store" data-store-id="${esc(s.id)}">
+    <div class="row"><div><h3>${esc(s.name||"فروشگاه بدون نام")}</h3><div class="muted">${esc(s.id)}</div><div class="muted">شناسه مالک: ${esc(s.owner_id)}</div></div><span class="badge ${s.is_active?"green":"red"}">${s.is_active?"فعال":"غیرفعال"}</span></div>
+    <div class="flags">
+      <label class="flag"><input type="checkbox" data-feature="phone" ${s.show_phone_button?"checked":""}> دکمه تماس</label>
+      <label class="flag"><input type="checkbox" data-feature="whatsapp" ${s.show_whatsapp_button?"checked":""}> دکمه واتساپ</label>
+      <label class="flag"><input type="checkbox" data-feature="ads" ${s.ads_enabled?"checked":""}> تبلیغات فروشگاه</label>
+    </div>
+    <div class="row"><button type="button" class="light save-features">ذخیره قابلیت‌ها</button><button type="button" class="${s.is_active?"danger":"gold"} toggle-active" data-active="${!s.is_active}">${s.is_active?"غیرفعال‌کردن فروشگاه":"فعال‌کردن فروشگاه"}</button></div>
+    <div class="store-msg"></div>
+  </article>
+`).join(""):"فروشگاهی مطابق جست‌وجو پیدا نشد.";
+$("storesList").querySelectorAll(".store").forEach(card=>{
+  const id=card.dataset.storeId;
+  card.querySelector(".save-features").addEventListener("click",()=>saveFeatures(card,id));
+  card.querySelector(".toggle-active").addEventListener("click",()=>setActive(card,id,card.querySelector(".toggle-active").dataset.active==="true"));
+})}
+async function saveFeatures(card,id){const buttons=card.querySelectorAll("button");buttons.forEach(b=>b.disabled=true);try{const values={p_store_id:id,p_show_phone_button:card.querySelector('[data-feature="phone"]').checked,p_show_whatsapp_button:card.querySelector('[data-feature="whatsapp"]').checked,p_ads_enabled:card.querySelector('[data-feature="ads"]').checked};await request("/rest/v1/rpc/management_set_store_public_features",{method:"POST",body:JSON.stringify(values)});msgForCard(card,"قابلیت‌های فروشگاه ذخیره شد.","ok");const store=stores.find(x=>x.id===id);if(store){store.show_phone_button=values.p_show_phone_button;store.show_whatsapp_button=values.p_show_whatsapp_button;store.ads_enabled=values.p_ads_enabled}}catch(error){msgForCard(card,error.message)}finally{buttons.forEach(b=>b.disabled=false)}}
+async function setActive(card,id,active){const buttons=card.querySelectorAll("button");buttons.forEach(b=>b.disabled=true);try{await request("/rest/v1/rpc/management_set_store_active",{method:"POST",body:JSON.stringify({p_store_id:id,p_is_active:active})});const store=stores.find(x=>x.id===id);if(store)store.is_active=active;renderStores();$("totalStores").textContent=stores.length.toLocaleString("fa-IR");$("activeStores").textContent=stores.filter(s=>s.is_active).length.toLocaleString("fa-IR");$("inactiveStores").textContent=stores.filter(s=>!s.is_active).length.toLocaleString("fa-IR")}catch(error){msgForCard(card,error.message);buttons.forEach(b=>b.disabled=false)}}
+function msgForCard(card,text,type="err"){const target=card.querySelector(".store-msg");target.innerHTML='<div class="msg '+type+'">'+esc(text)+'</div>'}
+
+function faNum(v){return Number(v||0).toLocaleString("fa-IR")}
+function toIso(id){const value=$(id).value;if(!value)throw new Error("تاریخ‌ها را کامل وارد کنید.");const d=new Date(value);if(Number.isNaN(d.getTime()))throw new Error("تاریخ واردشده معتبر نیست.");return d.toISOString()}
+function localDate(value){if(!value)return "";const d=new Date(value);const p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes())}
+async function loadPlatformModules(){
+  const notice=$("platformModuleNotice"),modules=$("platformModules");
+  try{
+    const [overview,ads,subscriptions,complaints,discountCodes]=await Promise.all([
+      request("/rest/v1/rpc/management_get_overview",{method:"POST",body:"{}"}),
+      request("/rest/v1/rpc/management_list_ads",{method:"POST",body:"{}"}),
+      request("/rest/v1/rpc/management_list_subscriptions",{method:"POST",body:"{}"}),
+      request("/rest/v1/rpc/management_list_complaints",{method:"POST",body:"{}"}),
+      request("/rest/v1/rpc/management_list_discount_codes",{method:"POST",body:"{}"})
+    ]);
+    $("overviewProducts").textContent=faNum(overview.products_total);
+    $("overviewOrders").textContent=faNum(overview.orders_total);
+    $("overviewPending").textContent=faNum(overview.orders_pending);
+    $("overviewRevenue").textContent=faNum(overview.paid_revenue);
+    $("overviewSubscriptions").textContent=faNum(overview.subscriptions_active);
+    $("overviewExpired").textContent=faNum(overview.subscriptions_expired);
+    renderAdStoreChoices();renderSubscriptionStores();renderAds(Array.isArray(ads)?ads:[]);renderSubscriptions(Array.isArray(subscriptions)?subscriptions:[]);renderComplaints(Array.isArray(complaints)?complaints:[]);renderDiscountCodes(Array.isArray(discountCodes)?discountCodes:[]);renderDiscountStores();
+    notice.classList.add("hidden");modules.classList.remove("hidden");
+  }catch(error){
+    modules.classList.add("hidden");notice.classList.remove("hidden");
+    notice.textContent="امکانات تبلیغات، اشتراک، گزارش، شکایت و کد تخفیف هنوز روی دیتابیس فعال نشده‌اند یا دسترسی امن آن‌ها تأیید نشد. پس از نصب مهاجرت مربوطه این بخش خودکار فعال می‌شود.";
+  }
+}
+function renderAdStoreChoices(){
+  $("adStoreChoices").innerHTML=stores.map(x=>'<label class="flag"><input type="checkbox" data-ad-store="'+esc(x.id)+'"> '+esc(x.name||"فروشگاه بدون نام")+'</label>').join("")||'<span class="muted">فروشگاهی ثبت نشده است.</span>';
+}
+function renderSubscriptionStores(){
+  $("subscriptionStore").innerHTML=stores.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name||x.id)+'</option>').join("");
+}
+function renderAds(items){
+  $("adsList").innerHTML=items.length?items.map(a=>'<article class="store"><div class="row"><strong>'+esc(a.title)+'</strong><span class="badge '+(a.is_active?"green":"red")+'">'+(a.is_active?"فعال":"غیرفعال")+'</span></div><div class="muted">'+esc(a.body||"بدون توضیح")+'</div><div class="muted">از '+esc(localDate(a.starts_at))+' تا '+esc(localDate(a.ends_at))+'</div><div class="muted">فروشگاه‌های انتخاب‌شده: '+faNum((a.store_ids||[]).length)+' · نمایش: '+faNum(a.impressions)+' · کلیک: '+faNum(a.clicks)+'</div><button type="button" class="light edit-ad" data-id="'+esc(a.id)+'">ویرایش</button></article>').join(""):"تبلیغی ثبت نشده است.";
+  $("adsList").querySelectorAll(".edit-ad").forEach(b=>b.addEventListener("click",()=>editAd(items.find(a=>a.id===b.dataset.id))));
+}
+function editAd(a){
+  if(!a)return;
+  $("adId").value=a.id;$("adTitle").value=a.title||"";$("adBody").value=a.body||"";$("adImage").value=a.image_url||"";
+  $("adStarts").value=localDate(a.starts_at);$("adEnds").value=localDate(a.ends_at);$("adActive").checked=!!a.is_active;
+  const selected=new Set(a.store_ids||[]);
+  $("adStoreChoices").querySelectorAll("[data-ad-store]").forEach(x=>x.checked=selected.has(x.dataset.adStore));
+  $("adForm").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function resetAdForm(){
+  $("adForm").reset();$("adId").value="";
+  $("adStoreChoices").querySelectorAll("[data-ad-store]").forEach(x=>x.checked=false);
+}
+async function uploadAdImage(file){
+  if(!adminUser?.id||!session?.access_token)throw new Error("نشست امن مدیر پیدا نشد؛ دوباره وارد شوید.");
+  const allowed={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"};
+  const ext=allowed[file.type];
+  if(!ext)throw new Error("فرمت تصویر باید JPG، PNG، WEBP یا GIF باشد.");
+  if(file.size<1||file.size>10*1024*1024)throw new Error("حجم تصویر تبلیغ باید کمتر از ۱۰ مگابایت باشد.");
+  const path=adminUser.id+"/platform-ads/"+crypto.randomUUID()+"."+ext;
+  const encoded=path.split("/").map(encodeURIComponent).join("/");
+  const response=await fetch(API+"/storage/v1/object/dokanto-products/"+encoded,{
+    method:"POST",
+    headers:{apikey:KEY,Authorization:"Bearer "+session.access_token,"Content-Type":file.type,"x-upsert":"false"},
+    body:file
+  });
+  const raw=await response.text();
+  if(!response.ok){
+    let detail=raw;try{const j=JSON.parse(raw);detail=j.message||j.error||j.msg||raw}catch{}
+    throw new Error("بارگذاری تصویر تبلیغ ناموفق بود: "+detail);
+  }
+  return API+"/storage/v1/object/public/dokanto-products/"+encoded;
+}
+async function saveAd(e){
+  e.preventDefault();const button=$("adForm").querySelector('button[type="submit"]');button.disabled=true;
+  try{
+    const startsAt=toIso("adStarts"),endsAt=toIso("adEnds");
+    if(new Date(endsAt)<=new Date(startsAt))throw new Error("پایان تبلیغ باید بعد از شروع آن باشد.");
+    const imageFile=$("adImageFile").files?.[0];
+    const imageUrl=imageFile?await uploadAdImage(imageFile):($("adImage").value.trim()||null);
+    const values={p_ad_id:$("adId").value||null,p_title:$("adTitle").value.trim(),p_body:$("adBody").value.trim()||null,p_image_url:imageUrl,p_starts_at:startsAt,p_ends_at:endsAt,p_is_active:$("adActive").checked,p_store_ids:[...$("adStoreChoices").querySelectorAll("[data-ad-store]:checked")].map(x=>x.dataset.adStore)};
+    await request("/rest/v1/rpc/management_save_ad",{method:"POST",body:JSON.stringify(values)});
+    msg("adMsg","تبلیغ ذخیره شد.","ok");resetAdForm();await loadPlatformModules();
+  }catch(error){msg("adMsg",error.message)}finally{button.disabled=false}
+}
+function renderSubscriptions(items){
+  $("subscriptionsList").innerHTML=items.length?items.map(x=>'<article class="store"><div class="row"><strong>'+esc(x.store_name||x.store_id)+'</strong><span class="badge '+(x.status==="active"?"green":x.status==="expired"?"red":"")+'">'+esc(({pending:"در انتظار",active:"فعال",expired:"منقضی",cancelled:"لغوشده"})[x.status]||x.status)+'</span></div><div class="muted">'+(x.plan_code==="annual_plus"?"سالانه پیشرفته":"سالانه پایه")+' · '+faNum(x.amount)+' تومان</div><div class="muted">شروع: '+esc(localDate(x.starts_at))+' · پایان: '+esc(localDate(x.ends_at))+'</div><div class="muted">'+esc(x.notes||"")+'</div></article>').join(""):"اشتراکی ثبت نشده است.";
+}
+
+
+function renderDiscountStores(){
+  $("discountStore").innerHTML=stores.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name||x.id)+'</option>').join("");
+}
+function optionalIso(id){
+  const value=$(id).value;if(!value)return null;
+  const d=new Date(value);if(Number.isNaN(d.getTime()))throw new Error("تاریخ واردشده معتبر نیست.");
+  return d.toISOString();
+}
+function renderDiscountCodes(items){
+  $("discountCodesList").innerHTML=items.length?items.map(d=>'<article class="store"><div class="row"><strong>'+esc(d.code)+'</strong><span class="badge '+(d.is_active?"green":"red")+'">'+(d.is_active?"فعال":"غیرفعال")+'</span></div><div class="muted">'+esc(d.store_name||d.store_id)+' · '+(d.discount_type==="percent"?faNum(d.discount_value)+"٪":" "+faNum(d.discount_value)+" تومان")+'</div><div class="muted">استفاده: '+faNum(d.usage_count)+(d.usage_limit===null?" / نامحدود":" / "+faNum(d.usage_limit))+' · حداقل سفارش: '+faNum(d.min_order_amount)+' تومان</div><div class="muted">شروع: '+esc(localDate(d.starts_at)||"بدون محدودیت")+' · پایان: '+esc(localDate(d.expires_at)||"بدون محدودیت")+'</div><button type="button" class="light edit-discount" data-id="'+esc(d.id)+'">ویرایش</button></article>').join(""):"کد تخفیفی ثبت نشده است.";
+  $("discountCodesList").querySelectorAll(".edit-discount").forEach(b=>b.addEventListener("click",()=>editDiscountCode(items.find(d=>d.id===b.dataset.id))));
+}
+function editDiscountCode(d){
+  if(!d)return;
+  $("discountId").value=d.id;$("discountStore").value=d.store_id;$("discountStore").disabled=true;$("discountCode").value=d.code||"";
+  $("discountType").value=d.discount_type;$("discountValue").value=d.discount_value;
+  $("discountMin").value=d.min_order_amount;$("discountMax").value=d.max_discount_amount??"";
+  $("discountLimit").value=d.usage_limit??"";$("discountStarts").value=localDate(d.starts_at);
+  $("discountEnds").value=localDate(d.expires_at);$("discountActive").checked=!!d.is_active;
+  $("discountForm").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function resetDiscountForm(){
+  $("discountForm").reset();$("discountId").value="";$("discountStore").disabled=false;$("discountMin").value="0";$("discountActive").checked=true;
+}
+async function saveDiscountCode(e){
+  e.preventDefault();const button=$("discountForm").querySelector('button[type="submit"]');button.disabled=true;
+  try{
+    const value=Number($("discountValue").value),min=Number($("discountMin").value);
+    const max=$("discountMax").value.trim()===""?null:Number($("discountMax").value);
+    const limit=$("discountLimit").value.trim()===""?null:Number($("discountLimit").value);
+    if(!Number.isSafeInteger(value)||value<=0||!Number.isSafeInteger(min)||min<0||(max!==null&&(!Number.isSafeInteger(max)||max<0))||(limit!==null&&(!Number.isSafeInteger(limit)||limit<0)))throw new Error("مقادیر تخفیف باید عدد صحیح و معتبر باشند.");
+    if($("discountType").value==="percent"&&value>100)throw new Error("درصد تخفیف نمی‌تواند بیشتر از ۱۰۰ باشد.");
+    const starts=optionalIso("discountStarts"),ends=optionalIso("discountEnds");
+    if(starts&&ends&&new Date(ends)<=new Date(starts))throw new Error("پایان اعتبار باید بعد از شروع باشد.");
+    const payload={p_discount_id:$("discountId").value||null,p_store_id:$("discountStore").value,p_code:$("discountCode").value.trim().toUpperCase(),p_discount_type:$("discountType").value,p_discount_value:value,p_min_order_amount:min,p_max_discount_amount:max,p_usage_limit:limit,p_starts_at:starts,p_expires_at:ends,p_is_active:$("discountActive").checked};
+    await request("/rest/v1/rpc/management_save_discount_code",{method:"POST",body:JSON.stringify(payload)});
+    msg("discountMsg","کد تخفیف ذخیره شد.","ok");resetDiscountForm();await loadPlatformModules();
+  }catch(error){msg("discountMsg",error.message)}finally{button.disabled=false}
+}
+function renderComplaints(items){
+  const labels={open:"جدید",in_review:"در حال بررسی",resolved:"حل‌شده",rejected:"ردشده"};
+  $("complaintsList").innerHTML=items.length?items.map(c=>'<article class="store" data-complaint-id="'+esc(c.id)+'"><div class="row"><strong>'+esc(c.store_name||c.store_id)+'</strong><span class="badge '+(c.status==="resolved"?"green":c.status==="rejected"?"red":"")+'">'+esc(labels[c.status]||c.status)+'</span></div><div class="muted">مشتری: '+esc(c.customer_name)+' · '+esc(c.customer_phone)+' · سفارش: '+esc(String(c.order_id).slice(0,8))+'</div><p style="white-space:pre-wrap;margin:9px 0">'+esc(c.message)+'</p><label>وضعیت رسیدگی</label><select class="complaint-status"><option value="open" '+(c.status==="open"?"selected":"")+'>جدید</option><option value="in_review" '+(c.status==="in_review"?"selected":"")+'>در حال بررسی</option><option value="resolved" '+(c.status==="resolved"?"selected":"")+'>حل‌شده</option><option value="rejected" '+(c.status==="rejected"?"selected":"")+'>ردشده</option></select><label>یادداشت مدیر</label><input class="complaint-note" maxlength="1000" value="'+esc(c.admin_note||"")+'"><button type="button" class="light save-complaint">ذخیره وضعیت</button><div class="complaint-msg"></div></article>').join(""):"شکایتی ثبت نشده است.";
+  $("complaintsList").querySelectorAll(".store").forEach(card=>card.querySelector(".save-complaint").addEventListener("click",()=>saveComplaint(card,card.dataset.complaintId)));
+}
+async function saveComplaint(card,id){
+  const button=card.querySelector(".save-complaint");button.disabled=true;
+  try{
+    await request("/rest/v1/rpc/management_set_complaint_status",{method:"POST",body:JSON.stringify({p_complaint_id:id,p_status:card.querySelector(".complaint-status").value,p_admin_note:card.querySelector(".complaint-note").value.trim()||null})});
+    card.querySelector(".complaint-msg").innerHTML='<div class="msg ok">وضعیت شکایت ذخیره شد.</div>';
+    await loadPlatformModules();
+  }catch(error){card.querySelector(".complaint-msg").innerHTML='<div class="msg err">'+esc(error.message)+'</div>'}
+  finally{button.disabled=false}
+}
+async function saveSubscription(e){
+  e.preventDefault();const button=$("subscriptionForm").querySelector('button[type="submit"]');button.disabled=true;
+  try{
+    const values={p_store_id:$("subscriptionStore").value,p_plan_code:$("subscriptionPlan").value,p_amount:Number($("subscriptionAmount").value),p_starts_at:toIso("subscriptionStarts"),p_ends_at:toIso("subscriptionEnds"),p_status:$("subscriptionStatus").value,p_notes:$("subscriptionNotes").value.trim()||null};
+    if(values.p_ends_at<=values.p_starts_at)throw new Error("پایان اشتراک باید بعد از شروع آن باشد.");
+    if(!Number.isSafeInteger(values.p_amount)||values.p_amount<0)throw new Error("مبلغ باید عدد صحیح و غیرمنفی باشد.");
+    await request("/rest/v1/rpc/management_set_store_subscription",{method:"POST",body:JSON.stringify(values)});
+    msg("subscriptionMsg","اشتراک ثبت شد.","ok");$("subscriptionForm").reset();await loadPlatformModules();
+  }catch(error){msg("subscriptionMsg",error.message)}finally{button.disabled=false}
+}
+$("discountForm").addEventListener("submit",saveDiscountCode);
+$("discountReset").addEventListener("click",resetDiscountForm);
+$("adForm").addEventListener("submit",saveAd);
+$("adReset").addEventListener("click",resetAdForm);
+$("subscriptionForm").addEventListener("submit",saveSubscription);
+
+$("loginForm").addEventListener("submit",login);
+$("logoutBtn").addEventListener("click",logout);
+$("refreshBtn").addEventListener("click",loadStores);
+$("searchInput").addEventListener("input",renderStores);
+restore();
+</script>
+</body>
+</html>
