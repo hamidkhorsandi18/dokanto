@@ -174,6 +174,8 @@ DECLARE
   v_method text;
   v_amount numeric;
   v_sum numeric;
+  v_paid_total numeric := 0;
+  v_remaining_amount numeric;
   v_key_hash text;
   v_part_key uuid;
   v_part_id uuid;
@@ -213,6 +215,17 @@ BEGIN
   END IF;
   IF v_order.final_amount <= 0 OR v_order.final_amount <> trunc(v_order.final_amount) THEN
     RAISE EXCEPTION 'مبلغ سفارش باید عدد صحیح به تومان باشد';
+  END IF;
+
+  SELECT coalesce(sum(p.amount),0)
+  INTO v_paid_total
+  FROM public.order_payment_parts AS p
+  WHERE p.order_id=v_order.id
+    AND p.status IN ('approved','settled');
+
+  v_remaining_amount := v_order.final_amount-v_paid_total;
+  IF v_remaining_amount <= 0 THEN
+    RAISE EXCEPTION 'مبلغ سفارش قبلاً به‌طور کامل پرداخت یا تأیید شده است';
   END IF;
 
   SELECT s.accepts_cash, s.accepts_cheque, s.accepts_credit
@@ -298,8 +311,8 @@ BEGIN
   INTO v_sum
   FROM jsonb_array_elements(p_parts) AS e(value);
 
-  IF v_sum <> v_order.final_amount THEN
-    RAISE EXCEPTION 'مجموع اجزای پرداخت باید دقیقاً برابر مبلغ نهایی سفارش باشد';
+  IF v_sum <> v_remaining_amount THEN
+    RAISE EXCEPTION 'مجموع اجزای پرداخت باید دقیقاً برابر مبلغ باقی‌مانده سفارش باشد';
   END IF;
 
   SELECT jsonb_build_object(
@@ -338,7 +351,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM public.order_payment_parts
     WHERE order_id = v_order.id
-      AND status IN ('pending','submitted','approved','due','settled')
+      AND status IN ('pending','submitted','due')
   ) THEN
     RAISE EXCEPTION 'برای این سفارش اجزای پرداخت فعال یا تأییدشده وجود دارد';
   END IF;
