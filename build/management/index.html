@@ -34,6 +34,13 @@
       <input id="searchInput" placeholder="جست‌وجو با نام یا شناسه فروشگاه">
       <div id="pageMsg"></div>
     </div>
+
+    <section class="panel" id="marketplaceControlPanel">
+      <div class="row"><div><h2 style="margin:0">نمایش سایر فروشگاه‌های دکانتو</h2><p class="muted">با این کنترل، فهرست فروشگاه‌ها و دسته‌بندی صنف‌ها برای همه مشتریان فعال یا کاملاً مخفی می‌شود.</p></div><span id="marketplaceStateBadge" class="badge red">غیرفعال</span></div>
+      <label class="flag" style="margin:12px 0"><input id="marketplaceEnabledToggle" type="checkbox"> نمایش سایر فروشگاه‌ها برای مشتریان فعال باشد</label>
+      <div class="row"><button id="saveMarketplaceSetting" type="button" class="gold">ذخیره وضعیت</button><span id="marketplaceSettingMsg" class="muted">در حال دریافت وضعیت…</span></div>
+    </section>
+
     <div class="grid">
       <div class="stat"><span class="muted">کل فروشگاه‌ها</span><b id="totalStores">۰</b></div>
       <div class="stat"><span class="muted">فروشگاه‌های فعال</span><b id="activeStores">۰</b></div>
@@ -127,7 +134,41 @@ async function login(e){e.preventDefault();$("loginMsg").innerHTML="";const iden
 async function enterApp(){const user=await request("/auth/v1/user");if(user?.app_metadata?.dokanto_role!=="platform_admin"){logout();throw new Error("این حساب دسترسی مدیریت مرکزی ندارد. نقش امن platform_admin باید توسط مدیر سامانه برای حساب فعال شود.")}adminUser=user;$("adminLabel").textContent=user.email||user.phone||"مدیر سامانه";$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");await loadStores()}
 async function restore(){try{const raw=sessionStorage.getItem("dokanto_management_session");if(raw){session=JSON.parse(raw);await enterApp()}}catch(error){logout();msg("loginMsg",error.message)}}
 function logout(){session=null;adminUser=null;sessionStorage.removeItem("dokanto_management_session");$("appView").classList.add("hidden");$("logoutBtn").classList.add("hidden");$("loginView").classList.remove("hidden")}
-async function loadStores(){try{const result=await request("/rest/v1/rpc/management_list_stores",{method:"POST",body:"{}"});stores=Array.isArray(result)?result:[];$("totalStores").textContent=stores.length.toLocaleString("fa-IR");$("activeStores").textContent=stores.filter(s=>s.is_active).length.toLocaleString("fa-IR");$("inactiveStores").textContent=stores.filter(s=>!s.is_active).length.toLocaleString("fa-IR");renderStores();$("pageMsg").innerHTML=""}catch(error){msg("pageMsg",error.message);$("storesList").textContent="دریافت فهرست فروشگاه‌ها ناموفق بود."}}
+
+let marketplaceEnabled=false;
+async function loadMarketplaceSetting(){
+  const toggle=$("marketplaceEnabledToggle"),badge=$("marketplaceStateBadge"),note=$("marketplaceSettingMsg");
+  try{
+    const value=await request("/rest/v1/rpc/management_get_marketplace_enabled",{method:"POST",body:"{}"});
+    marketplaceEnabled=value===true;
+    toggle.checked=marketplaceEnabled;
+    badge.textContent=marketplaceEnabled?"فعال":"غیرفعال";
+    badge.className="badge "+(marketplaceEnabled?"green":"red");
+    note.textContent="وضعیت فعلی از سرور دریافت شد.";
+  }catch(error){
+    toggle.checked=false;toggle.disabled=true;
+    note.textContent="برای فعال شدن کنترل، مهاجرت فهرست فروشگاه‌ها باید روی دیتابیس نصب شود.";
+    badge.textContent="نیازمند نصب";
+    badge.className="badge";
+  }
+}
+async function saveMarketplaceSetting(){
+  const toggle=$("marketplaceEnabledToggle"),button=$("saveMarketplaceSetting");
+  button.disabled=true;toggle.disabled=true;
+  try{
+    const desired=toggle.checked;
+    await request("/rest/v1/rpc/management_set_marketplace_enabled",{method:"POST",body:JSON.stringify({p_enabled:desired})});
+    marketplaceEnabled=desired;
+    $("marketplaceStateBadge").textContent=desired?"فعال":"غیرفعال";
+    $("marketplaceStateBadge").className="badge "+(desired?"green":"red");
+    $("marketplaceSettingMsg").textContent="تنظیم با موفقیت ذخیره شد.";
+  }catch(error){
+    toggle.checked=marketplaceEnabled;
+    $("marketplaceSettingMsg").textContent=error.message;
+  }finally{button.disabled=false;toggle.disabled=false}
+}
+
+async function loadStores(){try{const result=await request("/rest/v1/rpc/management_list_stores",{method:"POST",body:"{}"});stores=Array.isArray(result)?result:[];await loadMarketplaceSetting();$("totalStores").textContent=stores.length.toLocaleString("fa-IR");$("activeStores").textContent=stores.filter(s=>s.is_active).length.toLocaleString("fa-IR");$("inactiveStores").textContent=stores.filter(s=>!s.is_active).length.toLocaleString("fa-IR");renderStores();$("pageMsg").innerHTML=""}catch(error){msg("pageMsg",error.message);$("storesList").textContent="دریافت فهرست فروشگاه‌ها ناموفق بود."}}
 function renderStores(){const q=$("searchInput").value.trim().toLowerCase();const filtered=stores.filter(s=>!q||String(s.name||"").toLowerCase().includes(q)||String(s.id||"").toLowerCase().includes(q));$("storesList").innerHTML=filtered.length?filtered.map(s=>`
   <article class="store" data-store-id="${esc(s.id)}">
     <div class="row"><div><h3>${esc(s.name||"فروشگاه بدون نام")}</h3><div class="muted">${esc(s.id)}</div><div class="muted">شناسه مالک: ${esc(s.owner_id)}</div></div><span class="badge ${s.is_active?"green":"red"}">${s.is_active?"فعال":"غیرفعال"}</span></div>
@@ -306,6 +347,7 @@ $("subscriptionForm").addEventListener("submit",saveSubscription);
 $("loginForm").addEventListener("submit",login);
 $("logoutBtn").addEventListener("click",logout);
 $("refreshBtn").addEventListener("click",loadStores);
+$("saveMarketplaceSetting").addEventListener("click",saveMarketplaceSetting);
 $("searchInput").addEventListener("input",renderStores);
 restore();
 </script>
