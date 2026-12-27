@@ -13,7 +13,8 @@ DECLARE
     'management_list_subscriptions()',
     'management_set_store_subscription(uuid,text,numeric,timestamptz,timestamptz,text,text)',
     'management_get_overview()',
-    'seller_get_store_subscription_v1(uuid)'
+    'seller_get_store_subscription_v1(uuid)',
+    'seller_get_finance_capabilities_v1(uuid)'
   ];
 BEGIN
   IF to_regclass('public.platform_ads') IS NULL
