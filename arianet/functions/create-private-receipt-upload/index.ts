@@ -7,7 +7,7 @@ const ALLOWED_ORIGINS = new Set([
   "https://hamidkhorsandi18-patch-1--dokanto.site.arianet.app",
 ]);
 const PROJECT_URL = (Deno.env.get("ARIANET_BAAS_URL") ?? "").replace(/\/+$/, "");
-const SERVICE_KEY = Deno.env.get("DOKANTO_SERVICE_ROLE_KEY");
+const SERVICE_KEY = Deno.env.get("DOKANTO_SERVICE_ROLE_KEY") ?? Deno.env.get("DOKANTO_STORAGE_SECRET_KEY");
 const BUCKET = "dokanto-receipts";
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
