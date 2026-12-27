@@ -692,7 +692,35 @@ footer strong{color:var(--gold-light)}
       </div>
       <label>کد تخفیف (اختیاری)</label>
       <input id="discountCode" maxlength="80">
-      <button class="btn gold" id="submitOrder" type="submit">ثبت نهایی سفارش</button>
+      <div id="preOrderPaymentFields" class="item" style="margin:14px 0">
+        <h3>جزئیات روش‌های پرداخت</h3>
+        <p class="muted">سفارش فقط همراه با ثبت موفق تمام اجزای پرداخت ایجاد می‌شود. مجموع مبالغ باید با مبلغ نهایی سفارش برابر باشد.</p>
+        <div id="preTransferOption" hidden>
+          <label><input id="prePayTransferToggle" type="checkbox"> کارت‌به‌کارت و ارسال رسید</label>
+          <div id="preTransferFields" hidden>
+            <label>مبلغ کارت‌به‌کارت (تومان)</label><input id="prePayTransferAmount" type="number" min="1" step="1">
+            <label>تصویر رسید (حداکثر ۵ مگابایت)</label><input id="prePayTransferReceipt" type="file" accept="image/jpeg,image/png,image/webp">
+          </div>
+        </div>
+        <div id="preChequeOption" hidden>
+          <label><input id="prePayChequeToggle" type="checkbox"> چک صیادی</label>
+          <div id="preChequeFields" hidden>
+            <label>مبلغ چک (تومان)</label><input id="prePayChequeAmount" type="number" min="1" step="1">
+            <label>شناسه صیادی</label><input id="prePayChequeSayad" maxlength="64">
+            <label>تاریخ سررسید</label><input id="prePayChequeDue" type="date">
+            <label>نام صادرکننده (اختیاری)</label><input id="prePayChequeIssuer" maxlength="120">
+          </div>
+        </div>
+        <div id="preCreditOption" hidden>
+          <label><input id="prePayCreditToggle" type="checkbox"> اعتبار فروشگاه</label>
+          <div id="preCreditFields" hidden>
+            <label>مبلغ اعتبار (تومان)</label><input id="prePayCreditAmount" type="number" min="1" step="1">
+            <p class="muted">استفاده از اعتبار پس از تأیید فروشنده انجام می‌شود.</p>
+          </div>
+        </div>
+        <div id="preOrderPaymentMessage"></div>
+      </div>
+      <button class="btn gold" id="submitOrder" type="submit">ثبت سفارش و روش‌های پرداخت</button>
       <div id="checkoutMessage"></div>
     </form>
   </section>
@@ -1569,6 +1597,7 @@ function showCheckout(){
   el("cartPanel").hidden=true;
   el("trackingPanel").hidden=true;
   el("checkoutPanel").hidden=false;
+  renderPreOrderPaymentFields();
 
   el("checkoutPanel").scrollIntoView({
     behavior:"smooth",
@@ -1621,6 +1650,48 @@ function getSelectedCheckoutPaymentMethods(){
   if(el("checkoutPayCredit").checked)methods.push("store_credit");
   return methods.sort();
 }
+function renderPreOrderPaymentFields(){
+  const selected=getSelectedCheckoutPaymentMethods();
+  const map=[
+    ["transfer","preTransferOption","prePayTransferToggle","accepts_cash"],
+    ["cheque","preChequeOption","prePayChequeToggle","accepts_cheque"],
+    ["store_credit","preCreditOption","prePayCreditToggle","accepts_credit"]
+  ];
+  map.forEach(([method,wrap,toggle,setting])=>{
+    const enabled=selected.includes(method)&&storeSettings[setting]===true;
+    el(wrap).hidden=!enabled;
+    el(toggle).checked=enabled;
+  });
+  updatePreOrderPaymentFields();
+}
+function updatePreOrderPaymentFields(){
+  el("preTransferFields").hidden=!el("prePayTransferToggle").checked;
+  el("preChequeFields").hidden=!el("prePayChequeToggle").checked;
+  el("preCreditFields").hidden=!el("prePayCreditToggle").checked;
+}
+function collectPreOrderPaymentParts(){
+  const parts=[],amount=id=>Number(el(id).value);
+  if(el("prePayTransferToggle").checked)parts.push({method:"transfer",amount:amount("prePayTransferAmount")});
+  if(el("prePayChequeToggle").checked)parts.push({method:"cheque",amount:amount("prePayChequeAmount"),sayad_id:el("prePayChequeSayad").value.trim(),due_date:el("prePayChequeDue").value,issuer_name:el("prePayChequeIssuer").value.trim()||null});
+  if(el("prePayCreditToggle").checked)parts.push({method:"store_credit",amount:amount("prePayCreditAmount")});
+  if(!parts.length)throw new Error("حداقل یک روش پرداخت را انتخاب کنید.");
+  if(parts.some(p=>!Number.isSafeInteger(p.amount)||p.amount<=0))throw new Error("مبلغ هر روش باید عدد صحیح و بیشتر از صفر باشد.");
+  if(el("prePayTransferToggle").checked){
+    const file=el("prePayTransferReceipt").files?.[0];
+    if(!file)throw new Error("برای کارت‌به‌کارت، تصویر رسید را انتخاب کنید.");
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size<1||file.size>5*1024*1024)throw new Error("تصویر رسید باید JPG، PNG یا WEBP و حداکثر ۵ مگابایت باشد.");
+  }
+  if(el("prePayChequeToggle").checked&&(!el("prePayChequeSayad").value.trim()||!el("prePayChequeDue").value))throw new Error("شناسه صیادی و تاریخ سررسید چک را وارد کنید.");
+  return parts;
+}
+function getPaymentRequestId(orderRequestId){
+  const key="dokanto_payment_request_"+(storeId||"default");
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(key)||"null");}catch(e){}
+  if(saved?.orderRequestId===orderRequestId&&saved.id)return saved.id;
+  const record={orderRequestId,id:makeRequestId()};
+  localStorage.setItem(key,JSON.stringify(record));
+  return record.id;
+}
 function updateFulfillmentUI(){
   const selected=document.querySelector('input[name="fulfillmentMethod"]:checked');
   const pickup=selected?.value==="store_pickup";
@@ -1633,8 +1704,7 @@ document.querySelectorAll('input[name="fulfillmentMethod"]').forEach(input=>{
 
 /* ثبت سفارش */
 
-el("paymentForm").addEventListener("submit",submitPaymentParts);
-["payTransferToggle","payChequeToggle","payCreditToggle"].forEach(id=>el(id).addEventListener("change",updatePaymentMethodFields));
+["prePayTransferToggle","prePayChequeToggle","prePayCreditToggle"].forEach(id=>el(id).addEventListener("change",updatePreOrderPaymentFields));
 el("checkoutForm").addEventListener("submit",async function(e){
   e.preventDefault();
 
