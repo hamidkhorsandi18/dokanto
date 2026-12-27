@@ -1,7 +1,7 @@
-# DOKANTO — Live Schema and Migration Audit for Per-Store SMS OTP
+# DOKANTO — Live Schema and Migration Audit
 
 Date: 2026-12-27
-Status: read-only audit and recommendations. No database, migration, function, SMS provider, or website was changed.
+Status: historical read-only audit. SMS/OTP feature is now cancelled by product decision; this audit is retained to guide safe technical cleanup.
 
 ## Live Arianet migration history
 
@@ -23,36 +23,36 @@ The repository's `arianet/migrations` directory also contains files not present 
 
 The two finance migrations conflict in definitions. The live finance schema was previously inspected as matching the 13:00 whole-Toman version, but neither finance migration appears in Arianet's applied history. Do not run the pending migrations as a batch or deploy the Git branch until every mismatch is reconciled. In particular, do not replay the 14:00 finance migration.
 
-## Live SMS and credit schema
+## Live SMS-only schema objects
 
-Read-only table inspection confirmed:
-- `dokanto_platform_settings` exists with `credit_sms_auth_enabled boolean NOT NULL DEFAULT false`, RLS enabled, no policies, and the row-level platform switch was previously verified false.
-- `credit_phone_otp_challenges` exists with account_id, phone, purpose, otp_hash, expires_at, attempts, max_attempts, verified_at, consumed_at, and created_at. RLS is enabled and no policies exist.
-- `store_credit_accounts.phone_verified_at timestamptz NULL` exists. The account table also has per-store phone uniqueness, credit_limit, and is_active.
-- `stores` currently has accepts_credit but no per-store SMS OTP enablement field.
+A fresh read-only schema inspection on 2026-12-27 confirmed:
+- `public.dokanto_platform_settings` exists with `credit_sms_auth_enabled boolean NOT NULL DEFAULT false`; RLS is enabled and there are no policies.
+- `public.credit_phone_otp_challenges` exists with account_id, phone, purpose, otp_hash, expiry, attempt counters, verified_at, consumed_at, and created_at. RLS is enabled, no policies exist, and the table has no inbound foreign-key dependants.
+- `public.store_credit_accounts.phone_verified_at timestamptz NULL` exists.
+- The two currently inspected customer/seller frontend files contain no SMS/OTP workflow references.
+- The customer credit ledger, credit limits, account active/suspended state, and seller approval flow are separate from SMS/OTP and must remain.
 
-## Security design consequence
+## Final product decision
 
-Do not add a per-store SMS enablement boolean directly to `stores` without a broader authorization redesign. The current `stores_owner_access` policy grants the store owner ALL operations on their store row. A new column could therefore become seller-editable, violating the product rule that only Dokanto management controls SMS OTP.
+Dokanto SMS sending and credit-purchase OTP are cancelled. Do not implement:
+- SMS OTP or phone verification through SMS.
+- SMS order or credit notifications.
+- Global or per-store SMS switches, management screens, SMS reporting, or SMS provider integration.
 
-Preferred direction: a separate per-store feature/settings table with RLS enabled and no direct client write policies, accessed only through a server-side function that verifies a trusted Dokanto management identity. Keep the existing global platform switch as a master gate. A store setting being enabled must never override a disabled global switch or an unavailable SMS provider.
+Ordinary seller/customer account authentication remains. Credit purchase eligibility is based on the seller-managed credit account and the seller's approval, not SMS verification.
 
-## Unresolved prerequisite: management identity
+## Safe technical cleanup requirements
 
-Before implementing the management-only function, inspect and document how Dokanto management accounts are securely identified (for example, a trusted server-verified role/claim or a dedicated management-membership table). Do not trust a role or store ID supplied by the browser. The current audit did not establish an existing management-role authorization mechanism.
+1. Reconcile repository migration files against Arianet's four live applied records and live schema. Preserve the existing whole-Toman finance schema.
+2. Inspect database functions and all dependencies before dropping SMS-only tables or columns.
+3. Confirm whether any OTP challenge rows exist without exposing phone numbers or OTP hashes. Preserve or securely dispose of such data according to the user's retention decision.
+4. Prepare a new migration that removes only SMS-specific objects: the OTP challenge table, the platform SMS switch/table if it has no other purpose, and the credit-account phone_verified_at column if no other feature uses it.
+5. Do not drop credit accounts, credit limits, ledger entries, orders, order history, or ordinary auth settings.
+6. Do not apply the migration or deploy until the migration-history mismatch is reconciled and the reviewed migration passes a dry run.
 
-## SMS provider status
+## Provider account boundary
 
-The connected Arianet SMS integration still exposes read-only API operations only. The SMS application was last observed as pending_review with direct_send=false. Do not invent a send endpoint, send test messages, or incur SMS charges until an approved send API is documented and available.
-
-## Safe next steps
-
-1. Reconcile repository migration files against the four live applied records and live schema. Preserve existing data and the whole-Toman finance schema.
-2. Inspect current auth roles/claims and define a trusted management identity.
-3. Only then prepare a new additive migration for a separate per-store feature setting and audit fields.
-4. Add management-only read/update functions; leave sellers without write access.
-5. Implement OTP request/verify functions and integrate SMS only after provider approval and a documented send API.
-6. Keep all work on `hamidkhorsandi18-patch-1`. No production branch or site changes.
+The connected Arianet SMS integration was previously observed to expose read-only operations only; the application was pending review and direct_send=false. Do not send messages, buy service, configure credentials, or alter unrelated Arianet account-level SMS settings for this Dokanto removal.
 
 ## Explicit non-actions
 
@@ -60,3 +60,4 @@ The connected Arianet SMS integration still exposes read-only API operations onl
 - No function created, edited, or deployed.
 - No SMS sent and no charges incurred.
 - No site deployment and no change to `main`.
+- This commit changes documentation only; database cleanup remains pending.
