@@ -302,6 +302,30 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.seller_get_finance_capabilities_v1(p_store_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public', 'auth'
+AS $function$
+BEGIN
+  IF p_store_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.stores
+    WHERE id = p_store_id AND owner_id = auth.uid()
+  ) THEN
+    RAISE EXCEPTION 'فروشگاه پیدا نشد یا به حساب شما تعلق ندارد';
+  END IF;
+
+  RETURN jsonb_build_object(
+    'balances', to_regprocedure('public.get_store_credit_balances_v1(uuid)') IS NOT NULL,
+    'review_payment', to_regprocedure('public.review_order_payment_part_v1(uuid,text,text)') IS NOT NULL,
+    'cheque_status', to_regprocedure('public.mark_order_cheque_status_v1(uuid,text,text)') IS NOT NULL,
+    'credit_account', to_regprocedure('public.upsert_store_credit_account_v1(uuid,text,text,numeric,integer,boolean)') IS NOT NULL,
+    'credit_repayment', to_regprocedure('public.record_store_credit_repayment_v1(uuid,numeric,uuid,text)') IS NOT NULL
+  );
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.seller_get_store_subscription_v1(p_store_id uuid)
 RETURNS TABLE (
   plan_code text,
@@ -368,6 +392,7 @@ REVOKE ALL ON FUNCTION public.management_list_ads() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.management_save_ad(uuid,text,text,text,timestamptz,timestamptz,boolean,uuid[]) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.management_list_subscriptions() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.management_set_store_subscription(uuid,text,numeric,timestamptz,timestamptz,text,text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.seller_get_finance_capabilities_v1(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.seller_get_store_subscription_v1(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.management_get_overview() FROM PUBLIC, anon;
 
@@ -375,5 +400,6 @@ GRANT EXECUTE ON FUNCTION public.management_list_ads() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.management_save_ad(uuid,text,text,text,timestamptz,timestamptz,boolean,uuid[]) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.management_list_subscriptions() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.management_set_store_subscription(uuid,text,numeric,timestamptz,timestamptz,text,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.seller_get_finance_capabilities_v1(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.seller_get_store_subscription_v1(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.management_get_overview() TO authenticated;
