@@ -649,6 +649,44 @@ footer strong{color:var(--gold-light)}
   <section id="orderResult" class="panel" hidden>
     <h2>نتیجه ثبت سفارش</h2>
     <div id="orderResultText"></div>
+    <section id="paymentPanel" class="panel" hidden style="margin-top:16px">
+      <h3>ثبت روش‌های پرداخت</h3>
+      <p id="paymentTotal" class="muted"></p>
+      <p class="muted">می‌توانید مبلغ سفارش را بین چند روش تقسیم کنید؛ مجموع مبالغ باید دقیقاً برابر مبلغ نهایی باشد.</p>
+      <form id="paymentForm">
+        <div id="transferOption" class="item" hidden>
+          <label style="display:flex;align-items:center;gap:8px;font-weight:normal">
+            <input id="payTransferToggle" type="checkbox" style="width:auto"> کارت‌به‌کارت و ارسال رسید
+          </label>
+          <div id="transferFields" hidden>
+            <label>مبلغ کارت‌به‌کارت (تومان)</label><input id="payTransferAmount" type="number" min="1" step="1" inputmode="numeric">
+            <label>تصویر رسید (حداکثر ۵ مگابایت)</label><input id="payTransferReceipt" type="file" accept="image/jpeg,image/png,image/webp">
+          </div>
+        </div>
+        <div id="chequeOption" class="item" hidden>
+          <label style="display:flex;align-items:center;gap:8px;font-weight:normal">
+            <input id="payChequeToggle" type="checkbox" style="width:auto"> چک صیادی
+          </label>
+          <div id="chequeFields" hidden>
+            <label>مبلغ چک (تومان)</label><input id="payChequeAmount" type="number" min="1" step="1" inputmode="numeric">
+            <label>شناسه صیادی</label><input id="payChequeSayad" maxlength="64">
+            <label>تاریخ سررسید</label><input id="payChequeDue" type="date">
+            <label>نام صادرکننده (اختیاری)</label><input id="payChequeIssuer" maxlength="120">
+          </div>
+        </div>
+        <div id="creditOption" class="item" hidden>
+          <label style="display:flex;align-items:center;gap:8px;font-weight:normal">
+            <input id="payCreditToggle" type="checkbox" style="width:auto"> اعتبار فروشگاه
+          </label>
+          <div id="creditFields" hidden>
+            <label>مبلغ اعتبار (تومان)</label><input id="payCreditAmount" type="number" min="1" step="1" inputmode="numeric">
+            <p class="muted">استفاده از اعتبار پس از تأیید فروشنده انجام می‌شود.</p>
+          </div>
+        </div>
+        <button id="submitPaymentButton" class="btn gold" type="submit">ثبت اجزای پرداخت</button>
+        <div id="paymentMessage"></div>
+      </form>
+    </section>
   </section>
 
   <div class="section-heading">
@@ -698,6 +736,9 @@ let cartItems={};
 let cartId=null;
 let cartBusy={};
 let submitting=false;
+let paymentSubmitting=false;
+let lastOrderFinalAmount=0;
+let lastOrderPhone="";
 let trackingBusy=false;
 let activeFilter="all";
 
