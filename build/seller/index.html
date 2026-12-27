@@ -34,6 +34,7 @@
   <form id="storeProfileForm">
     <label>نام فروشگاه</label><input id="editStoreName" required maxlength="120">
     <label>توضیحات</label><textarea id="editStoreDescription" rows="3"></textarea>
+    <label>صنف فروشگاه</label><select id="editStoreCategory" required><option value="beauty">آرایشی و بهداشتی</option><option value="grocery">سوپرمارکت و مواد غذایی</option><option value="clothing">پوشاک</option><option value="mobile">موبایل و لوازم جانبی</option><option value="home">خانه و آشپزخانه</option><option value="digital">لوازم دیجیتال</option><option value="books">کتاب و لوازم‌التحریر</option><option value="health">سلامت و تجهیزات پزشکی</option><option value="food">رستوران و غذا</option><option value="services">خدمات</option><option value="other">سایر صنف‌ها</option></select>
     <div class="formgrid">
       <div><label>شماره تماس</label><input id="editStorePhone" inputmode="tel"></div>
       <div><label>نشانی فروشگاه</label><input id="editStoreAddress"></div>
@@ -59,6 +60,7 @@
   <form id="storeForm">
     <label>نام فروشگاه</label><input id="sName" required maxlength="120">
     <label>توضیحات</label><textarea id="sDescription" rows="3"></textarea>
+    <label>صنف فروشگاه</label><select id="sCategory" required><option value="beauty">آرایشی و بهداشتی</option><option value="grocery">سوپرمارکت و مواد غذایی</option><option value="clothing">پوشاک</option><option value="mobile">موبایل و لوازم جانبی</option><option value="home">خانه و آشپزخانه</option><option value="digital">لوازم دیجیتال</option><option value="books">کتاب و لوازم‌التحریر</option><option value="health">سلامت و تجهیزات پزشکی</option><option value="food">رستوران و غذا</option><option value="services">خدمات</option><option value="other">سایر صنف‌ها</option></select>
     <div class="formgrid">
       <div><label>شماره تماس (اختیاری)</label><input id="sPhone" inputmode="tel"></div>
       <div><label>نشانی فروشگاه (اختیاری)</label><input id="sAddress"></div>
@@ -173,7 +175,12 @@ async function restore(){try{const raw=sessionStorage.getItem("dokanto_seller_se
 async function enterApp(){const u=await request("/auth/v1/user");sellerUserId=u.id;$("userLabel").textContent=u.email||u.phone||"حساب فروشنده";$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");await loadStores()}
 function logout(){session=null;sessionStorage.removeItem("dokanto_seller_session");$("appView").classList.add("hidden");$("logoutBtn").classList.add("hidden");$("loginView").classList.remove("hidden")}
 async function loadStores(){
-  stores=await request("/rest/v1/stores?select=id,name,description,phone,address,logo_url,is_active,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup,show_stock&order=created_at.desc");
+  try{
+    stores=await request("/rest/v1/stores?select=id,name,description,phone,address,logo_url,business_category,is_active,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup,show_stock&order=created_at.desc");
+  }catch(error){
+    stores=await request("/rest/v1/stores?select=id,name,description,phone,address,logo_url,is_active,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup,show_stock&order=created_at.desc");
+    stores=stores.map(st=>({...st,business_category:"other"}));
+  }
   if(!Array.isArray(stores)||!stores.length){
     storeId=null;
     $("storeSelect").innerHTML='<option value="">هنوز فروشگاهی ندارید</option>';
@@ -217,8 +224,8 @@ async function loadAll(){
     ]);
     orderItems=items||[];paymentReceipts=receipts||[];cheques=chequeRows||[];
     const st=stores.find(x=>x.id===storeId);
-    $("editStoreName").value=st?.name||"";$("editStoreDescription").value=st?.description||"";
-    $("editStorePhone").value=st?.phone||"";$("editStoreAddress").value=st?.address||"";
+    $("editStoreName").value=st?.name||"";$("editStoreDescription").value=st?.description||"";$("editStoreCategory").value=st?.business_category||"other";
+    $("editStorePhone").value=st?.phone||"";$("editStoreAddress").value=st?.address||"";$("editStoreCategory").value=st?.business_category||"other";
     updateStoreShareLink();
     $("storeInfo").textContent=(st?.description||"")+" · "+(st?.accepts_store_pickup?"تحویل حضوری فعال":"تحویل حضوری غیرفعال");
     $("showStockToggle").checked=st?.show_stock!==false;
@@ -371,13 +378,22 @@ async function saveStoreProfile(e){
     const payload={
       name:$("editStoreName").value.trim(),
       description:$("editStoreDescription").value.trim()||null,
+      business_category:$("editStoreCategory").value,
       phone:$("editStorePhone").value.trim()||null,
       address:$("editStoreAddress").value.trim()||null,
       logo_url:logoUrl
     };
-    await request("/rest/v1/stores?id=eq."+storeId,{
-      method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(payload)
-    });
+    try{
+      await request("/rest/v1/stores?id=eq."+storeId,{
+        method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(payload)
+      });
+    }catch(error){
+      if(!String(error.message).toLowerCase().includes("business_category"))throw error;
+      const legacyPayload={...payload};delete legacyPayload.business_category;
+      await request("/rest/v1/stores?id=eq."+storeId,{
+        method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(legacyPayload)
+      });
+    }
     message("storeProfileMsg","اطلاعات فروشگاه ذخیره شد.","ok");
     await loadStores();
   }catch(error){message("storeProfileMsg",error.message)}
@@ -413,6 +429,7 @@ async function createStore(e){
     const payload={
       name:$("sName").value.trim(),
       description:$("sDescription").value.trim()||null,
+      business_category:$("sCategory").value,
       phone:$("sPhone").value.trim()||null,
       address:$("sAddress").value.trim()||null,
       logo_url:logoUrl,
@@ -422,7 +439,13 @@ async function createStore(e){
       accepts_store_pickup:$("sPickup").checked,
       is_active:true
     };
-    await request("/rest/v1/stores",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify(payload)});
+    try{
+      await request("/rest/v1/stores",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify(payload)});
+    }catch(error){
+      if(!String(error.message).toLowerCase().includes("business_category"))throw error;
+      const legacyPayload={...payload};delete legacyPayload.business_category;
+      await request("/rest/v1/stores",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify(legacyPayload)});
+    }
     message("storeMsg","فروشگاه ساخته شد.","ok");
     $("storeForm").reset();$("sLogoPreview").classList.add("hidden");
     await loadStores();
