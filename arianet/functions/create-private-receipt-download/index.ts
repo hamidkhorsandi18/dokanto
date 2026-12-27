@@ -109,7 +109,10 @@ Deno.serve(async(req)=>{
     const payload=await signResponse.json().catch(()=>({}));
     const rawUrl=payload.signedURL||payload.signedUrl||payload.url;
     if(!signResponse.ok||typeof rawUrl!=="string")return json({error:"receipt_signing_failed"},502,origin);
-    const downloadUrl=new URL(rawUrl,PROJECT_URL);
+    let downloadUrl=new URL(rawUrl,PROJECT_URL);
+    if(downloadUrl.pathname.startsWith("/object/sign/")){
+      downloadUrl=new URL("/storage/v1"+downloadUrl.pathname+downloadUrl.search,PROJECT_URL);
+    }
     if(downloadUrl.origin!==new URL(PROJECT_URL).origin||
        !downloadUrl.pathname.includes("/storage/v1/object/sign/"+BUCKET+"/")){
       return json({error:"receipt_signing_failed"},502,origin);
