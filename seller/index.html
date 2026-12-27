@@ -106,7 +106,7 @@
 <section id="paymentsTab" class="panel hidden">
   <h2>پرداخت‌ها و دفتر اعتبار</h2>
   <div class="notice">این بخش فعلاً برای مشاهده وضعیت اجزای پرداخت و حساب‌های اعتباری است. تأیید یا رد مالی تا تکمیل و آزمایش توابع امن سرور فعال نمی‌شود.</div>
-  <h3>اجزای پرداخت سفارش‌ها</h3><div id="paymentPartsList" class="muted">در حال دریافت…</div>
+  <h3>اجزای پرداخت سفارش‌ها</h3><div id="paymentActionMsg"></div><div id="paymentPartsList" class="muted">در حال دریافت…</div>
   <h3>چک‌های صیادی</h3><div id="chequesList" class="muted">در حال دریافت…</div>
   <h3>حساب‌های اعتباری مشتریان</h3><div id="creditAccountsList" class="muted">در حال دریافت…</div>
   <section class="item">
@@ -475,12 +475,25 @@ function renderPayments(){
   const status={pending:"در انتظار بررسی",submitted:"ارسال شده",approved:"تأیید شده",rejected:"رد شده",due:"سررسیدنشده",settled:"تسویه‌شده",cancelled:"لغوشده"};
   $("paymentPartsList").innerHTML=paymentParts.length?paymentParts.map(part=>{
     const order=orders.find(o=>o.id===part.order_id);
-    const receipt=paymentReceipts.find(r=>r.payment_part_id===part.id);
+    const receipt=paymentReceipts.find(r=>r.payment_part_id===part.id&&r.status==="pending");
+    const cheque=cheques.find(c=>c.payment_part_id===part.id);
+    let actions="";
+    if(part.method==="transfer"&&part.status==="submitted"&&receipt){
+      actions='<button type="button" class="light review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="approve">تأیید رسید</button><button type="button" class="danger review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="reject">رد رسید</button>';
+    }else if(part.method==="cheque"&&part.status==="pending"&&cheque?.status==="submitted"){
+      actions='<button type="button" class="light review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="approve">تأیید چک</button><button type="button" class="danger review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="reject">رد چک</button>';
+    }else if(part.method==="cheque"&&part.status==="due"&&cheque?.status==="accepted"){
+      actions='<button type="button" class="light cheque-status-btn" data-id="'+escapeHtml(part.id)+'" data-status="cleared">ثبت وصول چک</button><button type="button" class="danger cheque-status-btn" data-id="'+escapeHtml(part.id)+'" data-status="bounced">ثبت برگشت چک</button>';
+    }else if(part.method==="store_credit"&&part.status==="pending"){
+      actions='<button type="button" class="light review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="approve">تأیید اعتبار</button><button type="button" class="danger review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="reject">رد اعتبار</button>';
+    }
     return '<article class="item"><div class="row"><b>'+escapeHtml(method[part.method]||part.method)+'</b><span class="badge">'+escapeHtml(status[part.status]||part.status)+'</span></div>'+
       '<div>سفارش: '+escapeHtml(String(part.order_id).slice(0,8))+' · '+escapeHtml(order?.customer_name||"")+'</div>'+
       '<div><b>'+money(part.amount)+'</b></div>'+
-      (receipt?'<div class="muted">رسید خصوصی: '+escapeHtml(status[receipt.status]||receipt.status)+' · '+new Date(receipt.submitted_at).toLocaleString("fa-IR")+'</div>':"") +
-      (part.review_note?'<div class="muted">یادداشت: '+escapeHtml(part.review_note)+'</div>':"") +
+      (receipt?'<div class="muted">رسید خصوصی: '+escapeHtml(status[receipt.status]||receipt.status)+' · '+new Date(receipt.submitted_at).toLocaleString("fa-IR")+'</div>':"")+
+      (cheque?'<div class="muted">چک صیادی: '+escapeHtml(cheque.sayad_id)+' · سررسید '+escapeHtml(cheque.due_date)+'</div>':"")+
+      (part.review_note?'<div class="muted">یادداشت: '+escapeHtml(part.review_note)+'</div>':"")+
+      (actions?'<div class="item-actions">'+actions+'</div>':"")+
     '</article>';
   }).join(""):'هنوز جزء پرداختی ثبت نشده است.';
   $("chequesList").innerHTML=cheques.length?cheques.map(ch=>{
@@ -488,16 +501,50 @@ function renderPayments(){
     return '<article class="item"><b>شناسه صیادی: '+escapeHtml(ch.sayad_id)+'</b>'+
       '<div>مبلغ: '+money(part?.amount)+' · سررسید: '+escapeHtml(ch.due_date)+'</div>'+
       '<div class="muted">وضعیت: '+escapeHtml(status[ch.status]||ch.status)+'</div>'+
-      (ch.review_note?'<div class="muted">یادداشت: '+escapeHtml(ch.review_note)+'</div>':"") +
+      (ch.review_note?'<div class="muted">یادداشت: '+escapeHtml(ch.review_note)+'</div>':"")+
     '</article>';
   }).join(""):'چکی ثبت نشده است.';
   $("creditAccountsList").innerHTML=creditAccounts.length?creditAccounts.map(account=>{
+    const balance=creditBalances.find(row=>row.account_id===account.id)||{};
     return '<article class="item"><div class="row"><b>'+escapeHtml(account.customer_name)+'</b><span class="badge '+(account.is_active?"green":"red")+'">'+(account.is_active?"فعال":"غیرفعال")+'</span></div>'+
       '<div>'+escapeHtml(account.customer_phone)+'</div>'+
-      '<div>سقف اعتبار: '+money(account.credit_limit)+'</div>'+
-      '<div class="muted">مانده بدهی و اعتبار قابل استفاده پس از تکمیل گزارش امن سرور نمایش داده می‌شود.</div></article>';
+      '<div>سقف اعتبار: '+money(account.credit_limit)+' · مهلت: '+Number(account.credit_due_days||30)+' روز</div>'+
+      '<div>مانده بدهی: '+money(balance.balance||0)+' · بدهی سررسیدگذشته: '+money(balance.overdue||0)+'</div>'+
+      '<div class="muted">رزرو فعال: '+money(balance.reserved||0)+' · اعتبار قابل استفاده: '+money(balance.available||0)+'</div></article>';
   }).join(""):'حساب اعتباری برای این فروشگاه ثبت نشده است.';
+  $("repaymentAccount").innerHTML='<option value="">انتخاب حساب</option>'+creditAccounts.map(a=>'<option value="'+escapeHtml(a.id)+'">'+escapeHtml(a.customer_name)+' · '+escapeHtml(a.customer_phone)+'</option>').join("");
+  $("paymentPartsList").querySelectorAll(".review-part-btn").forEach(button=>{
+    button.addEventListener("click",()=>reviewPaymentPart(button.dataset.id,button.dataset.decision));
+  });
+  $("paymentPartsList").querySelectorAll(".cheque-status-btn").forEach(button=>{
+    button.addEventListener("click",()=>setChequeStatus(button.dataset.id,button.dataset.status));
+  });
 }
+async function reviewPaymentPart(id,decision){
+  const note=prompt(decision==="approve"?"توضیح تأیید (اختیاری)":"دلیل رد (اختیاری)","") ;
+  if(note===null)return;
+  try{
+    await request("/rest/v1/rpc/review_order_payment_part_v1",{
+      method:"POST",
+      body:JSON.stringify({p_payment_part_id:id,p_decision:decision,p_review_note:note.trim()||null})
+    });
+    message("paymentActionMsg","بررسی جزء پرداخت ثبت شد.","ok");
+    await loadAll();
+  }catch(error){message("paymentActionMsg",error.message)}
+}
+async function setChequeStatus(id,status){
+  const note=prompt(status==="cleared"?"توضیح وصول چک (اختیاری)":"توضیح برگشت چک (اختیاری)","") ;
+  if(note===null)return;
+  try{
+    await request("/rest/v1/rpc/mark_order_cheque_status_v1",{
+      method:"POST",
+      body:JSON.stringify({p_payment_part_id:id,p_new_status:status,p_review_note:note.trim()||null})
+    });
+    message("paymentActionMsg","وضعیت چک ثبت شد.","ok");
+    await loadAll();
+  }catch(error){message("paymentActionMsg",error.message)}
+}
+
 function showTab(tab){["products","orders","payments","add"].forEach(x=>$(x+"Tab").classList.toggle("hidden",x!==tab));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab))}
 $("orderSearch").addEventListener("input",renderOrders);$("loginForm").addEventListener("submit",login);
 $("productForm").addEventListener("submit",addProduct);
