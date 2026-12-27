@@ -668,16 +668,12 @@ footer strong{color:var(--gold-light)}
     طراحی و توسعه توسط <strong>حمیدرضا خرسندی شکیب | DOKANTO</strong>
   </p>
 </footer>
-</body>
-</html>
-
 <script>
 const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 const API_KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
 
 const params=new URLSearchParams(location.search);
-const DEFAULT_STORE_ID="6d28c532-3cb8-4593-867a-f7629b9e3eb0";
-let storeId=params.get("store_id")||DEFAULT_STORE_ID;
+let storeId=params.get("store_id");
 
 let allProducts=[];
 let showStock=true;
@@ -1653,10 +1649,15 @@ el("searchInput").addEventListener("input",showFilteredProducts);
 
 /* شروع برنامه */
 
-// فروشگاه آزمایشی پیش‌فرض؛ در صورت وجود store_id صریح، همان فروشگاه باز می‌شود.
-el("storeSelection").hidden=true;
+// اگر شناسه فروشگاه در لینک نبود، فهرست فروشگاه‌های فعال نمایش داده می‌شود.
 loadCart();
 el("cartCount").textContent=price(countCart());
-loadStore();
+if(storeId){
+  el("storeSelection").hidden=true;
+  loadStore();
+}else{
+  loadAvailableStores();
+}
 </script>
-
+</body>
+</html>
