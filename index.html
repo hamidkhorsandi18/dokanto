@@ -1865,6 +1865,7 @@ async function submitPaymentParts(event){
   el("paymentMessage").textContent="";
   try{
     const requestId=paymentRequestId(window.lastTrackingToken,parts);
+    await rpc("expire_guest_credit_reservations_v1",{});
     const result=await rpc("create_guest_payment_parts_v2",{
       p_tracking_token:window.lastTrackingToken,
       p_phone:lastOrderPhone,
