@@ -18,6 +18,7 @@ BEGIN
   IF to_regclass('public.platform_ads') IS NULL
      OR to_regclass('public.platform_ad_stores') IS NULL
      OR to_regclass('public.store_subscriptions') IS NULL
+     OR to_regclass('public.platform_ad_events') IS NULL
      OR to_regclass('public.public_store_ads') IS NULL THEN
     RAISE EXCEPTION 'Platform management tables or public ad view are missing';
   END IF;
@@ -34,6 +35,10 @@ BEGIN
     SELECT c.relrowsecurity
     FROM pg_class c
     WHERE c.oid = 'public.store_subscriptions'::regclass
+  ) OR NOT (
+    SELECT c.relrowsecurity
+    FROM pg_class c
+    WHERE c.oid = 'public.platform_ad_events'::regclass
   ) THEN
     RAISE EXCEPTION 'RLS must be enabled on all private platform tables';
   END IF;
@@ -43,13 +48,28 @@ BEGIN
      OR has_table_privilege('anon','public.platform_ad_stores','SELECT')
      OR has_table_privilege('authenticated','public.platform_ad_stores','SELECT')
      OR has_table_privilege('anon','public.store_subscriptions','SELECT')
-     OR has_table_privilege('authenticated','public.store_subscriptions','SELECT') THEN
+     OR has_table_privilege('authenticated','public.store_subscriptions','SELECT')
+     OR has_table_privilege('anon','public.platform_ad_events','SELECT')
+     OR has_table_privilege('authenticated','public.platform_ad_events','SELECT') THEN
     RAISE EXCEPTION 'Private platform tables must not be directly readable';
   END IF;
 
   IF NOT has_table_privilege('anon','public.public_store_ads','SELECT')
      OR NOT has_table_privilege('authenticated','public.public_store_ads','SELECT') THEN
     RAISE EXCEPTION 'The storefront ad view must be readable by public roles';
+  END IF;
+
+  IF to_regprocedure('public.record_public_ad_event(uuid,uuid,text,uuid)') IS NULL THEN
+    RAISE EXCEPTION 'Public ad event function is missing';
+  END IF;
+  IF NOT has_function_privilege('anon','public.record_public_ad_event(uuid,uuid,text,uuid)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.record_public_ad_event(uuid,uuid,text,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'Storefront roles must be able to record permitted ad events';
+  END IF;
+
+  IF position('ads_enabled' IN pg_get_viewdef('public.public_store_ads'::regclass, true)) = 0
+     OR position('ends_at' IN pg_get_viewdef('public.public_store_ads'::regclass, true)) = 0 THEN
+    RAISE EXCEPTION 'Public ad view must enforce store feature and schedule conditions';
   END IF;
 
   FOREACH v_name IN ARRAY v_functions LOOP
