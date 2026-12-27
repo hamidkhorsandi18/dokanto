@@ -448,7 +448,37 @@ async function addProduct(e){
   }catch(error){message("productMsg",error.message)}
   finally{submit.disabled=false;submit.textContent=editingProductId?"ذخیره تغییرات":"ذخیره کالا";}
 }
-function showTab(tab){["products","orders","add"].forEach(x=>$(x+"Tab").classList.toggle("hidden",x!==tab));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab))}
+function renderPayments(){
+  const method={transfer:"کارت‌به‌کارت",cheque:"چک صیادی",store_credit:"اعتبار فروشگاه"};
+  const status={pending:"در انتظار بررسی",submitted:"ارسال شده",approved:"تأیید شده",rejected:"رد شده",due:"سررسیدنشده",settled:"تسویه‌شده",cancelled:"لغوشده"};
+  $("paymentPartsList").innerHTML=paymentParts.length?paymentParts.map(part=>{
+    const order=orders.find(o=>o.id===part.order_id);
+    const receipt=paymentReceipts.find(r=>r.payment_part_id===part.id);
+    return '<article class="item"><div class="row"><b>'+escapeHtml(method[part.method]||part.method)+'</b><span class="badge">'+escapeHtml(status[part.status]||part.status)+'</span></div>'+
+      '<div>سفارش: '+escapeHtml(String(part.order_id).slice(0,8))+' · '+escapeHtml(order?.customer_name||"")+'</div>'+
+      '<div><b>'+money(part.amount)+'</b></div>'+
+      (receipt?'<div class="muted">رسید خصوصی: '+escapeHtml(status[receipt.status]||receipt.status)+' · '+new Date(receipt.submitted_at).toLocaleString("fa-IR")+'</div>':"") +
+      (part.review_note?'<div class="muted">یادداشت: '+escapeHtml(part.review_note)+'</div>':"") +
+    '</article>';
+  }).join(""):'هنوز جزء پرداختی ثبت نشده است.';
+  $("chequesList").innerHTML=cheques.length?cheques.map(ch=>{
+    const part=paymentParts.find(p=>p.id===ch.payment_part_id);
+    return '<article class="item"><b>شناسه صیادی: '+escapeHtml(ch.sayad_id)+'</b>'+
+      '<div>مبلغ: '+money(part?.amount)+' · سررسید: '+escapeHtml(ch.due_date)+'</div>'+
+      '<div class="muted">وضعیت: '+escapeHtml(status[ch.status]||ch.status)+'</div>'+
+      (ch.review_note?'<div class="muted">یادداشت: '+escapeHtml(ch.review_note)+'</div>':"") +
+    '</article>';
+  }).join(""):'چکی ثبت نشده است.';
+  $("creditAccountsList").innerHTML=creditAccounts.length?creditAccounts.map(account=>{
+    const balance=creditLedger.filter(entry=>entry.account_id===account.id).reduce((sum,entry)=>sum+(entry.direction==="debit"?1:-1)*Number(entry.amount||0),0);
+    const available=Math.max(0,Number(account.credit_limit||0)-balance);
+    return '<article class="item"><div class="row"><b>'+escapeHtml(account.customer_name)+'</b><span class="badge '+(account.is_active?"green":"red")+'">'+(account.is_active?"فعال":"غیرفعال")+'</span></div>'+
+      '<div>'+escapeHtml(account.customer_phone)+'</div>'+
+      '<div>سقف اعتبار: '+money(account.credit_limit)+' · مانده بدهی: '+money(balance)+'</div>'+
+      '<div class="muted">مانده قابل استفاده (بدون احتساب رزروهای در انتظار): '+money(available)+'</div></article>';
+  }).join(""):'حساب اعتباری برای این فروشگاه ثبت نشده است.';
+}
+function showTab(tab){["products","orders","payments","add"].forEach(x=>$(x+"Tab").classList.toggle("hidden",x!==tab));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab))}
 $("orderSearch").addEventListener("input",renderOrders);$("loginForm").addEventListener("submit",login);
 $("productForm").addEventListener("submit",addProduct);
 $("storeForm").addEventListener("submit",createStore);
