@@ -1801,6 +1801,7 @@ function renderPaymentForm(){
   const total=Math.round(Number.isFinite(lastOrderRemainingAmount)?lastOrderRemainingAmount:lastOrderFinalAmount);
   if(!Number.isSafeInteger(total)||total<=0){el("paymentPanel").hidden=true;return;}
   el("paymentTotal").textContent="مبلغ باقی‌مانده برای پرداخت: "+price(total)+" تومان";
+  renderPaymentHistory();
   if(!lastOrderCanSubmitMore){
     el("paymentForm").hidden=true;
     el("paymentMessage").innerHTML='<p class="message">یک جزء پرداخت قبلی در انتظار بررسی فروشنده یا وصول چک است. پس از تعیین وضعیت آن، امکان ثبت مبلغ باقی‌مانده فراهم می‌شود.</p>';
@@ -1987,12 +1988,30 @@ async function submitPaymentParts(event){
     if(transferPart){
       await uploadTransferReceipt(window.lastTrackingToken,lastOrderPhone,transferPart.payment_part_id,transferFile);
     }
+    try{
+      const summary=await rpc("get_guest_payment_balance_v1",{
+        p_tracking_token:window.lastTrackingToken,p_phone:lastOrderPhone
+      });
+      lastOrderRemainingAmount=Number(summary?.remaining_amount??lastOrderRemainingAmount);
+      lastOrderCanSubmitMore=summary?.can_submit_more===true;
+      lastOrderPaymentParts=Array.isArray(summary?.parts)?summary.parts:[];
+      renderPaymentHistory();
+    }catch(summaryError){}
     lastOrderCanSubmitMore=false;
     el("paymentForm").hidden=true;
     el("paymentMessage").innerHTML='<p class="success">اجزای پرداخت ثبت شد و در انتظار بررسی فروشنده است. وضعیت را با کد رهگیری سفارش پیگیری کنید.</p>';
     button.textContent="پرداخت ثبت شد";
     button.disabled=true;
   }catch(error){
+    try{
+      const summary=await rpc("get_guest_payment_balance_v1",{
+        p_tracking_token:window.lastTrackingToken,p_phone:lastOrderPhone
+      });
+      lastOrderRemainingAmount=Number(summary?.remaining_amount??lastOrderRemainingAmount);
+      lastOrderCanSubmitMore=summary?.can_submit_more===true;
+      lastOrderPaymentParts=Array.isArray(summary?.parts)?summary.parts:[];
+      renderPaymentHistory();
+    }catch(summaryError){}
     el("paymentMessage").innerHTML='<p class="error">ثبت پرداخت کامل نشد: '+esc(error.message)+'</p>';
     paymentSubmitting=false;button.disabled=false;button.textContent="تلاش دوباره برای ثبت پرداخت";
   }
