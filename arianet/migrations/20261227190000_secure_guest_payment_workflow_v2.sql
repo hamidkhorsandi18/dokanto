@@ -1081,12 +1081,65 @@ AFTER UPDATE OF order_status ON public.orders
 FOR EACH ROW
 EXECUTE FUNCTION public.release_store_credit_on_order_cancel();
 
+CREATE OR REPLACE FUNCTION public.get_store_credit_balances_v1(
+  p_store_id uuid
+)
+RETURNS TABLE (
+  account_id uuid,
+  balance numeric,
+  overdue numeric,
+  reserved numeric,
+  available numeric
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public', 'auth'
+AS $function$
+DECLARE
+  v_owner uuid;
+  v_user uuid := auth.uid();
+BEGIN
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'ورود فروشنده الزامی است';
+  END IF;
+  SELECT s.owner_id INTO v_owner FROM public.stores AS s WHERE s.id=p_store_id;
+  IF NOT FOUND OR v_owner IS DISTINCT FROM v_user THEN
+    RAISE EXCEPTION 'این فروشگاه متعلق به شما نیست';
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    a.id,
+    coalesce(l.balance,0),
+    greatest(0,coalesce(l.overdue_gross,0)-coalesce(l.credits,0)),
+    coalesce(r.reserved,0),
+    greatest(0,a.credit_limit-coalesce(l.balance,0)-coalesce(r.reserved,0))
+  FROM public.store_credit_accounts AS a
+  LEFT JOIN LATERAL (
+    SELECT
+      coalesce(sum(CASE WHEN x.direction='debit' THEN x.amount ELSE -x.amount END),0) AS balance,
+      coalesce(sum(x.amount) FILTER (WHERE x.direction='debit' AND x.due_date IS NOT NULL AND x.due_date<current_date),0) AS overdue_gross,
+      coalesce(sum(x.amount) FILTER (WHERE x.direction='credit'),0) AS credits
+    FROM public.store_credit_ledger AS x
+    WHERE x.account_id=a.id
+  ) AS l ON true
+  LEFT JOIN LATERAL (
+    SELECT coalesce(sum(x.amount),0) AS reserved
+    FROM public.store_credit_reservations AS x
+    WHERE x.account_id=a.id AND x.status='active' AND x.expires_at>now()
+  ) AS r ON true
+  WHERE a.store_id=p_store_id
+  ORDER BY a.customer_name;
+END;
+$function$;
+
 REVOKE ALL ON FUNCTION public.create_guest_payment_parts_v2(uuid,text,uuid,jsonb) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.submit_guest_transfer_receipt_v1(uuid,text,uuid,uuid,text,text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.review_order_payment_part_v1(uuid,text,text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.mark_order_cheque_status_v1(uuid,text,text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.upsert_store_credit_account_v1(uuid,text,text,numeric,integer,boolean) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.record_store_credit_repayment_v1(uuid,numeric,uuid,text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.get_store_credit_balances_v1(uuid) FROM PUBLIC, anon;
 
 GRANT EXECUTE ON FUNCTION public.create_guest_payment_parts_v2(uuid,text,uuid,jsonb) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_guest_transfer_receipt_v1(uuid,text,uuid,uuid,text,text) TO authenticated;
@@ -1094,6 +1147,7 @@ GRANT EXECUTE ON FUNCTION public.review_order_payment_part_v1(uuid,text,text) TO
 GRANT EXECUTE ON FUNCTION public.mark_order_cheque_status_v1(uuid,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.upsert_store_credit_account_v1(uuid,text,text,numeric,integer,boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.record_store_credit_repayment_v1(uuid,numeric,uuid,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_store_credit_balances_v1(uuid) TO authenticated;
 
       )
   ) THEN
