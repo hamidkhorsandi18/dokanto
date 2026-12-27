@@ -1076,18 +1076,12 @@ function countCart(){
 /* دریافت اطلاعات فروشگاه */
 
 
-function makeAdEventId(){
-  if(window.crypto&&typeof window.crypto.randomUUID==="function")return window.crypto.randomUUID();
-  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{
-    const r=Math.random()*16|0;return (c==="x"?r:(r&3|8)).toString(16);
-  });
-}
 async function recordAdEvent(adId,eventType){
   try{
     const response=await fetch(API+"/rest/v1/rpc/record_public_ad_event",{
       method:"POST",
       headers:{"apikey":API_KEY,"Authorization":"Bearer "+API_KEY,"Content-Type":"application/json"},
-      body:JSON.stringify({p_ad_id:adId,p_store_id:storeId,p_event_type:eventType,p_event_id:makeAdEventId()})
+      body:JSON.stringify({p_ad_id:adId,p_store_id:storeId,p_event_type:eventType,p_event_id:makeRequestId()})
     });
     if(!response.ok)throw new Error("ad event rejected");
   }catch(error){console.debug("Ad analytics unavailable:",error.message)}
