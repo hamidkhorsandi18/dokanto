@@ -51,6 +51,17 @@
   </form>
 </section>
 <div class="item" style="margin-top:14px"><div class="row"><div><b>نمایش تعداد موجودی به مشتری</b><div class="muted">اگر خاموش باشد، تعداد دقیق موجودی در فروشگاه مشتری نمایش داده نمی‌شود؛ کنترل موجودی و رزرو همچنان فعال است.</div></div><label style="display:flex;align-items:center;gap:8px"><input id="showStockToggle" type="checkbox" style="width:auto;margin:0" onchange="saveStockDisplay(this.checked)"> نمایش موجودی</label></div><div id="stockDisplayMsg"></div></div>
+<div class="item">
+  <b>روش‌های پرداخت و دریافت</b>
+  <div class="formgrid" style="margin-top:10px">
+    <label><input id="optCash" type="checkbox" style="width:auto"> پرداخت کارت‌به‌کارت</label>
+    <label><input id="optCredit" type="checkbox" style="width:auto"> خرید اعتباری</label>
+    <label><input id="optCheque" type="checkbox" style="width:auto"> چک صیادی</label>
+    <label><input id="optPickup" type="checkbox" style="width:auto"> تحویل حضوری</label>
+  </div>
+  <button type="button" class="light" onclick="saveStoreOptions()">ذخیره تنظیمات فروشگاه</button>
+  <div id="storeOptionsMsg"></div>
+</div>
 </div>
 <div class="grid">
 <div class="stat"><span class="muted">تعداد کالاها</span><b id="productCount">۰</b></div>
@@ -107,7 +118,7 @@ async function loadStores(){
   await loadAll();
 }
 async function selectStore(){storeId=$("storeSelect").value;await loadAll()}
-async function loadAll(){if(!storeId)return;try{const [p,o]=await Promise.all([request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),request("/rest/v1/orders?select=id,customer_name,customer_phone,final_amount,payment_status,order_status,fulfillment_method,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100")]);products=p||[];orders=o||[];const st=stores.find(x=>x.id===storeId);$("storeInfo").textContent=(st?.description||"")+" · "+(st?.accepts_store_pickup?"تحویل حضوری فعال":"تحویل حضوری غیرفعال");$("showStockToggle").checked=st?.show_stock!==false;$("productCount").textContent=products.length;$("orderCount").textContent=orders.length;$("pendingCount").textContent=orders.filter(x=>x.order_status==="pending").length;renderProducts();renderOrders()}catch(e){$("productsList").textContent=e.message;$("ordersList").textContent=e.message}}
+async function loadAll(){if(!storeId)return;try{const [p,o]=await Promise.all([request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),request("/rest/v1/orders?select=id,customer_name,customer_phone,final_amount,payment_status,order_status,fulfillment_method,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100")]);products=p||[];orders=o||[];const st=stores.find(x=>x.id===storeId);$("storeInfo").textContent=(st?.description||"")+" · "+(st?.accepts_store_pickup?"تحویل حضوری فعال":"تحویل حضوری غیرفعال");$("showStockToggle").checked=st?.show_stock!==false;$("optCash").checked=st?.accepts_cash===true;$("optCredit").checked=st?.accepts_credit===true;$("optCheque").checked=st?.accepts_cheque===true;$("optPickup").checked=st?.accepts_store_pickup===true;$("productCount").textContent=products.length;$("orderCount").textContent=orders.length;$("pendingCount").textContent=orders.filter(x=>x.order_status==="pending").length;renderProducts();renderOrders()}catch(e){$("productsList").textContent=e.message;$("ordersList").textContent=e.message}}
 function money(v){return Number(v||0).toLocaleString("fa-IR")+" تومان"}
 function renderProducts(){
   $("productsList").innerHTML=products.length?products.map(p=>`
@@ -156,6 +167,23 @@ async function changeStatus(id,status){
   }
 }
 async function saveStockDisplay(enabled){try{await request("/rest/v1/stores?id=eq."+storeId,{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({show_stock:enabled})});const st=stores.find(x=>x.id===storeId);if(st)st.show_stock=enabled;message("stockDisplayMsg",enabled?"نمایش تعداد موجودی برای مشتریان فعال شد.":"نمایش تعداد موجودی برای مشتریان غیرفعال شد.","ok")}catch(e){$("showStockToggle").checked=!enabled;message("stockDisplayMsg",e.message)}}
+async function saveStoreOptions(){
+  if(!storeId)return;
+  const values={
+    accepts_cash:$("optCash").checked,
+    accepts_credit:$("optCredit").checked,
+    accepts_cheque:$("optCheque").checked,
+    accepts_store_pickup:$("optPickup").checked
+  };
+  try{
+    await request("/rest/v1/stores?id=eq."+storeId,{
+      method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(values)
+    });
+    const st=stores.find(x=>x.id===storeId);if(st)Object.assign(st,values);
+    message("storeOptionsMsg","تنظیمات روش‌های پرداخت و دریافت ذخیره شد.","ok");
+    $("storeInfo").textContent="تنظیمات فروشگاه به‌روزرسانی شد.";
+  }catch(error){message("storeOptionsMsg",error.message)}
+}
 async function toggleProduct(id,active){try{await request("/rest/v1/products?id=eq."+id,{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({is_active:active})});await loadAll()}catch(e){alert(e.message)}}
 async function uploadProductImage(file){
   if(!sellerUserId)throw new Error("شناسه حساب فروشنده پیدا نشد؛ دوباره وارد شوید.");
