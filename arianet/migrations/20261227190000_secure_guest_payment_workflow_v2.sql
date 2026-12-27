@@ -584,7 +584,7 @@ BEGIN
   IF v_user IS NULL THEN
     RAISE EXCEPTION 'ورود فروشنده الزامی است';
   END IF;
-  IF p_decision NOT IN ('approve','reject') THEN
+  IF p_decision IS NULL OR p_decision NOT IN ('approve','reject') THEN
     RAISE EXCEPTION 'تصمیم بررسی معتبر نیست';
   END IF;
 
@@ -800,7 +800,7 @@ DECLARE
   v_note text := nullif(trim(coalesce(p_review_note,'')), '');
   v_new_payment_status text;
 BEGIN
-  IF v_user IS NULL OR p_new_status NOT IN ('cleared','bounced') THEN
+  IF v_user IS NULL OR p_new_status IS NULL OR p_new_status NOT IN ('cleared','bounced') THEN
     RAISE EXCEPTION 'اطلاعات وضعیت چک معتبر نیست';
   END IF;
 
