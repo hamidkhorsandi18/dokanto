@@ -761,6 +761,21 @@ function headers(){
   return value;
 }
 
+async function fetchWithTimeout(url,options={},timeoutMs=12000){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),timeoutMs);
+  try{
+    return await fetch(url,{...options,signal:controller.signal});
+  }catch(error){
+    if(error&&error.name==="AbortError"){
+      throw new Error("زمان پاسخ سرور تمام شد. اتصال اینترنت یا سرویس فروشگاه را بررسی کنید و دوباره تلاش کنید.");
+    }
+    throw error;
+  }finally{
+    clearTimeout(timer);
+  }
+}
+
 async function readResponse(response){
   const text=await response.text();
   let data=null;
@@ -888,32 +903,42 @@ async function rpc(name,body){
 
 /* انتخاب فروشگاه هنگام باز شدن لینک بدون شناسه */
 async function loadAvailableStores(){
+  const list=el("availableStores");
   el("storeSelection").hidden=false;
   el("products").innerHTML=
     '<div class="message">ابتدا یک فروشگاه را انتخاب کنید.</div>';
+  list.innerHTML='<div class="message">در حال دریافت فهرست فروشگاه‌ها...</div>';
 
   try{
     const url=API+
       "/rest/v1/public_stores?select=id,name,description,is_active"+
       "&is_active=eq.true&order=name.asc";
-    const response=await fetch(url,{headers:headers()});
+    const response=await fetchWithTimeout(url,{
+      headers:{"apikey":API_KEY,"Accept":"application/json","Cache-Control":"no-cache"},
+      cache:"no-store"
+    },12000);
     const stores=await readResponse(response);
 
-    if(!Array.isArray(stores)||!stores.length){
-      el("availableStores").innerHTML=
+    if(!Array.isArray(stores)){
+      throw new Error("پاسخ فهرست فروشگاه‌ها از سرور معتبر نیست.");
+    }
+    if(!stores.length){
+      list.innerHTML=
         '<div class="message">در حال حاضر فروشگاه فعالی برای نمایش عمومی وجود ندارد.</div>';
       return;
     }
 
-    el("availableStores").innerHTML=stores.map(store=>
-      '<button type="button" class="btn" style="display:block;width:100%;margin:9px 0;text-align:right" onclick="chooseStore(\''+
-      esc(store.id)+'\')">'+esc(store.name||"فروشگاه بدون نام")+
+    list.innerHTML=stores.map(store=>
+      '<button type="button" class="btn" style="display:block;width:100%;margin:9px 0;text-align:right" onclick="chooseStore(\\''+
+      esc(store.id)+'\\')">'+esc(store.name||"فروشگاه بدون نام")+
       '</button>'
     ).join("");
   }catch(error){
-    el("availableStores").innerHTML=
-      '<div class="error">دریافت فهرست فروشگاه‌ها ناموفق بود: '+
-      esc(error.message)+'</div>';
+    console.error("Available stores loading error:",error);
+    list.innerHTML=
+      '<div class="error">دریافت فهرست فروشگاه‌ها ناموفق بود:<br>'+
+      esc(error.message)+
+      '<button type="button" class="btn" style="display:block;width:100%;margin-top:12px" onclick="loadAvailableStores()">تلاش دوباره</button></div>';
   }
 }
 
