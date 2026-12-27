@@ -524,13 +524,18 @@ function renderPayments(){
   });
 }
 async function openPrivateReceipt(id){
+  const tab=window.open("about:blank","_blank");
   try{
     const result=await request("/functions/v1/create-private-receipt-download",{
       method:"POST",body:JSON.stringify({receipt_id:id})
     });
     if(!result?.download_url)throw new Error("پیوند امن مشاهده رسید دریافت نشد.");
-    window.open(result.download_url,"_blank","noopener");
-  }catch(error){message("paymentActionMsg",error.message)}
+    if(tab)tab.location.href=result.download_url;
+    else message("paymentActionMsg","مرورگر پنجره جدید را مسدود کرد؛ اجازه بازشدن پنجره را فعال کنید.");
+  }catch(error){
+    if(tab)tab.close();
+    message("paymentActionMsg",error.message);
+  }
 }
 async function reviewPaymentPart(id,decision){
   const note=prompt(decision==="approve"?"توضیح تأیید (اختیاری)":"دلیل رد (اختیاری)","") ;
