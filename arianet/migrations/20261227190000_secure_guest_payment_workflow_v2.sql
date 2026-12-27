@@ -300,6 +300,20 @@ BEGIN
 
   PERFORM public.release_expired_store_credit_reservations();
 
+  IF EXISTS (
+    SELECT 1 FROM public.order_payment_parts
+    WHERE order_id = v_order.id
+      AND status IN ('pending','submitted','approved','due','settled')
+  ) THEN
+    RAISE EXCEPTION 'برای این سفارش اجزای پرداخت فعال یا تأییدشده وجود دارد';
+  END IF;
+
+  UPDATE public.order_payment_parts
+  SET status='cancelled',
+      review_note=coalesce(review_note,'درخواست پرداخت جدید مشتری'),
+      updated_at=now()
+  WHERE order_id=v_order.id AND status='rejected';
+
   FOR v_part IN
     SELECT e.value
     FROM jsonb_array_elements(p_parts) AS e(value)
@@ -443,6 +457,7 @@ DECLARE
   v_receipt_id uuid;
 BEGIN
   IF p_tracking_token IS NULL OR p_payment_part_id IS NULL OR p_request_id IS NULL
+     OR p_content_type IS NULL
      OR p_content_type NOT IN ('image/jpeg','image/png','image/webp') THEN
     RAISE EXCEPTION 'اطلاعات رسید معتبر نیست';
   END IF;
@@ -572,7 +587,7 @@ BEGIN
   WHERE s.id = v_part.store_id AND o.id = v_part.order_id
   FOR UPDATE OF o;
 
-  IF NOT FOUND OR v_owner <> v_user THEN
+  IF NOT FOUND OR v_owner IS DISTINCT FROM v_user THEN
     RAISE EXCEPTION 'این پرداخت متعلق به فروشگاه شما نیست';
   END IF;
   IF v_order_status = 'cancelled' THEN
