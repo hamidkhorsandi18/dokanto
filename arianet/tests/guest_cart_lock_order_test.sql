@@ -26,7 +26,8 @@ BEGIN
 
   IF has_function_privilege('anon','public.reserve_cart_item(uuid,uuid,uuid,integer)','EXECUTE')
      OR has_function_privilege('authenticated','public.reserve_cart_item(uuid,uuid,uuid,integer)','EXECUTE')
-     OR has_function_privilege('anon','public.create_guest_order_v4(uuid,uuid,text,text,text,jsonb,text,uuid)','EXECUTE') THEN
+     OR has_function_privilege('anon','public.create_guest_order_v4(uuid,uuid,text,text,text,jsonb,text,uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','public.create_guest_order_v4(uuid,uuid,text,text,text,jsonb,text,uuid)','EXECUTE') THEN
     RAISE EXCEPTION 'Unbound legacy cart RPCs must remain disabled';
   END IF;
 
