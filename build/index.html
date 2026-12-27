@@ -1182,7 +1182,7 @@ async function loadStore(){
       "به فروشگاه ما خوش آمدید. برای خرید نیازی به ثبت‌نام ندارید.";
 
     try{
-      const settings=await fetch(API+"/rest/v1/public_store_display_settings?select=show_stock,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup,show_phone_button,show_whatsapp_button,ads_enabled,public_phone&id=eq."+encodeURIComponent(storeId),{headers:{"apikey":API_KEY}});
+      const settings=await fetch(API+"/rest/v1/public_store_display_settings?select=show_stock,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup&id=eq."+encodeURIComponent(storeId),{headers:{"apikey":API_KEY}});
       const rows=await readResponse(settings);
       storeSettings=Array.isArray(rows)&&rows.length?rows[0]:{};
       showStock=storeSettings.show_stock!==false;
