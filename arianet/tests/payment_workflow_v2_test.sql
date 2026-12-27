@@ -15,6 +15,11 @@ DECLARE
   v_request_id uuid := gen_random_uuid();
   v_credit_request_id uuid := gen_random_uuid();
   v_cancel_request_id uuid := gen_random_uuid();
+  v_expiry_request_id uuid := gen_random_uuid();
+  v_expiry_retry_id uuid := gen_random_uuid();
+  v_expiry_token uuid;
+  v_expiry_part uuid;
+  v_expiry_status text;
   v_result jsonb;
   v_retry jsonb;
   v_changed_blocked boolean := false;
@@ -193,6 +198,38 @@ BEGIN
   WHERE account_id=(SELECT id FROM public.store_credit_accounts WHERE store_id=v_store_id AND customer_phone='09111110004');
   IF v_balance <> 300 THEN
     RAISE EXCEPTION 'مانده بدهی پس از بازپرداخت نادرست است: %',v_balance;
+  END IF;
+
+  -- رزرو منقضی‌شده باید مستقل ثبت شود و درخواست جدید بتواند جایگزینش کند.
+  INSERT INTO public.orders(
+    store_id, customer_name, customer_phone, shipping_address,
+    total_amount, discount_amount, final_amount
+  )
+  VALUES(v_store_id,'آزمون انقضای اعتبار','09111110004','نشانی آزمایشی',250,0,250)
+  RETURNING tracking_token INTO v_expiry_token;
+
+  v_result := public.create_guest_payment_parts_v2(
+    v_expiry_token,'09111110004',v_expiry_request_id,
+    '[{"method":"store_credit","amount":250}]'::jsonb
+  );
+  v_expiry_part := (v_result->'parts'->0->>'payment_part_id')::uuid;
+  UPDATE public.store_credit_reservations
+  SET expires_at=now()-interval '1 minute'
+  WHERE payment_part_id=v_expiry_part;
+
+  PERFORM public.expire_guest_credit_reservations_v1();
+  SELECT status INTO v_expiry_status
+  FROM public.order_payment_parts WHERE id=v_expiry_part;
+  IF v_expiry_status <> 'rejected' THEN
+    RAISE EXCEPTION 'رزرو منقضی‌شده باید جزء پرداخت را رد کند';
+  END IF;
+
+  v_result := public.create_guest_payment_parts_v2(
+    v_expiry_token,'09111110004',v_expiry_retry_id,
+    '[{"method":"store_credit","amount":250}]'::jsonb
+  );
+  IF (v_result->'parts'->0->>'payment_part_id')::uuid = v_expiry_part THEN
+    RAISE EXCEPTION 'درخواست جدید باید جزء پرداخت تازه بسازد';
   END IF;
 
   -- لغو سفارش اعتباری باید سند بدهی را با رویداد reversal خنثی کند.
