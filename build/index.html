@@ -619,6 +619,18 @@ footer strong{color:var(--gold-light)}
     <input id="trackingInput" placeholder="کد رهگیری سفارش">
     <button class="btn" id="trackButton" onclick="trackOrder()">پیگیری سفارش</button>
     <div id="trackingResult"></div>
+    <section id="complaintPanel" class="panel" hidden style="margin-top:14px">
+      <h3 style="color:var(--navy);margin-bottom:8px">ثبت شکایت درباره سفارش</h3>
+      <p class="muted">برای اطمینان از مالکیت سفارش، شماره موبایلی را وارد کنید که هنگام ثبت سفارش استفاده کرده‌اید.</p>
+      <form id="complaintForm">
+        <label>شماره موبایل ثبت‌شده در سفارش</label>
+        <input id="complaintPhone" inputmode="tel" autocomplete="tel" maxlength="20" required>
+        <label>شرح شکایت</label>
+        <textarea id="complaintMessage" rows="4" maxlength="2000" required placeholder="موضوع را با جزئیات بنویسید…"></textarea>
+        <button id="complaintSubmit" type="submit" class="btn gold">ارسال شکایت</button>
+        <div id="complaintStatus"></div>
+      </form>
+    </section>
   </section>
 
   <section id="cartPanel" class="panel" hidden>
@@ -754,6 +766,8 @@ let lastOrderCanSubmitMore=true;
 let lastOrderPaymentParts=[];
 let lastOrderPhone="";
 let trackingBusy=false;
+let lastTrackedToken=null;
+let complaintRequestId=null;
 let activeFilter="all";
 
 const storageKey="dokanto_cart_"+(storeId||"default");
@@ -2101,6 +2115,9 @@ async function trackOrder(){
   }
 
   trackingBusy=true;
+  lastTrackedToken=null;
+  el("complaintPanel").hidden=true;
+  el("complaintStatus").innerHTML="";
 
   const button=el("trackButton");
   button.disabled=true;
@@ -2116,6 +2133,8 @@ async function trackOrder(){
     const row=Array.isArray(data)?data[0]:data;
 
     if(!row||!row.customer_name){
+      lastTrackedToken=null;
+      el("complaintPanel").hidden=true;
       el("trackingResult").innerHTML=
         '<p class="error">سفارشی با این کد پیدا نشد.</p>';
       return;
@@ -2143,6 +2162,8 @@ async function trackOrder(){
       store_pickup:"تحویل حضوری از فروشگاه"
     };
 
+    lastTrackedToken=token;
+    el("complaintPanel").hidden=false;
     el("trackingResult").innerHTML=`<div class="result">
       <p><b>نام مشتری:</b> ${esc(row.customer_name)}</p>
       <p><b>مبلغ سفارش:</b> ${price(row.total_amount)} تومان</p>
@@ -2155,6 +2176,8 @@ async function trackOrder(){
     </div>`;
 
   }catch(err){
+    lastTrackedToken=null;
+    el("complaintPanel").hidden=true;
     el("trackingResult").innerHTML=
       '<p class="error">خطا در پیگیری سفارش: '+
       esc(err.message)+'</p>';
@@ -2168,9 +2191,38 @@ async function trackOrder(){
   }
 }
 
+
+async function submitComplaint(event){
+  event.preventDefault();
+  const button=el("complaintSubmit");
+  if(!lastTrackedToken){el("complaintStatus").innerHTML='<p class="error">ابتدا سفارش را با کد رهگیری پیدا کنید.</p>';return;}
+  const phone=el("complaintPhone").value.trim();
+  const message=el("complaintMessage").value.trim();
+  if(phone.length<10||message.length<10){el("complaintStatus").innerHTML='<p class="error">شماره موبایل و شرح شکایت را کامل وارد کنید.</p>';return;}
+  if(!complaintRequestId)complaintRequestId=makeRequestId();
+  button.disabled=true;button.textContent="در حال ارسال…";
+  try{
+    await rpc("submit_guest_order_complaint_v1",{
+      p_tracking_token:lastTrackedToken,
+      p_customer_phone:phone,
+      p_message:message,
+      p_request_id:complaintRequestId
+    });
+    el("complaintStatus").innerHTML='<p class="success">شکایت شما با موفقیت ثبت شد. کد رهگیری سفارش را نزد خود نگه دارید.</p>';
+    el("complaintMessage").value="";
+    complaintRequestId=null;
+  }catch(error){
+    el("complaintStatus").innerHTML='<p class="error">'+esc(error.message)+'</p>';
+  }finally{
+    button.disabled=false;button.textContent="ارسال شکایت";
+  }
+}
 /* جست‌وجوی محصولات */
 
 el("searchInput").addEventListener("input",showFilteredProducts);
+el("complaintForm").addEventListener("submit",submitComplaint);
+el("complaintPhone").addEventListener("input",()=>{complaintRequestId=null;});
+el("complaintMessage").addEventListener("input",()=>{complaintRequestId=null;});
 
 /* شروع برنامه */
 
