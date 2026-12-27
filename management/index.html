@@ -220,10 +220,11 @@ async function uploadAdImage(file){
 async function saveAd(e){
   e.preventDefault();const button=$("adForm").querySelector('button[type="submit"]');button.disabled=true;
   try{
+    const startsAt=toIso("adStarts"),endsAt=toIso("adEnds");
+    if(new Date(endsAt)<=new Date(startsAt))throw new Error("پایان تبلیغ باید بعد از شروع آن باشد.");
     const imageFile=$("adImageFile").files?.[0];
     const imageUrl=imageFile?await uploadAdImage(imageFile):($("adImage").value.trim()||null);
-    const values={p_ad_id:$("adId").value||null,p_title:$("adTitle").value.trim(),p_body:$("adBody").value.trim()||null,p_image_url:imageUrl,p_starts_at:toIso("adStarts"),p_ends_at:toIso("adEnds"),p_is_active:$("adActive").checked,p_store_ids:[...$("adStoreChoices").querySelectorAll("[data-ad-store]:checked")].map(x=>x.dataset.adStore)};
-    if(new Date(values.p_ends_at)<=new Date(values.p_starts_at))throw new Error("پایان تبلیغ باید بعد از شروع آن باشد.");
+    const values={p_ad_id:$("adId").value||null,p_title:$("adTitle").value.trim(),p_body:$("adBody").value.trim()||null,p_image_url:imageUrl,p_starts_at:startsAt,p_ends_at:endsAt,p_is_active:$("adActive").checked,p_store_ids:[...$("adStoreChoices").querySelectorAll("[data-ad-store]:checked")].map(x=>x.dataset.adStore)};
     await request("/rest/v1/rpc/management_save_ad",{method:"POST",body:JSON.stringify(values)});
     msg("adMsg","تبلیغ ذخیره شد.","ok");resetAdForm();await loadPlatformModules();
   }catch(error){msg("adMsg",error.message)}finally{button.disabled=false}
