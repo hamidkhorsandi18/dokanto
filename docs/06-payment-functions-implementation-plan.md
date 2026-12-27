@@ -1,6 +1,6 @@
 # DOKANTO — Secure Payment Functions Implementation Plan
 
-Status: implementation planning only. No database, deployed function, site, or production branch was changed by this document.
+Status: implementation plan updated after a read-only live database inspection on 2026-12-27. The live database already contains `public.create_guest_payment_parts_v1`; its complete definition and behavior still require focused review and tests. No database, deployed function, site, or production branch was changed in this work session.
 
 ## Verified current state (2026-12-27)
 
@@ -9,6 +9,8 @@ Status: implementation planning only. No database, deployed function, site, or p
 - The deployed source of `submit-payment-receipt` is still a Hello World example (version 1); it does not process payment receipts.
 - The test branch currently contains only `arianet/functions/hello/index.ts`; there is no payment-function source directory yet.
 - The database contains `order_payment_parts`, `order_cheques`, `store_credit_accounts`, and `store_credit_ledger`.
+- A read-only live function inventory also found `public.create_guest_payment_parts_v1(p_tracking_token uuid, p_phone text, p_request_id uuid, p_parts jsonb) RETURNS jsonb`, SECURITY DEFINER. This supersedes the earlier assumption that Function 1 still needed to be written. Do not create a duplicate function; inspect and test this existing function first.
+- The same function inventory did not show a function named `review_order_payment_part`; the seller review function remains unverified/not found in the returned inventory.
 - `order_payment_receipts.payment_part_id` exists and references `order_payment_parts(id)`.
 - The four new finance tables have RLS enabled and owner SELECT policies. The intended write path is server-side functions; no client INSERT/UPDATE policy should be added casually.
 - The live `orders` table stores totals as `numeric(12,2)`, while payment parts and the credit ledger use `numeric(14,0)`. The product decision is that currency is whole Toman. Function code must explicitly validate integer Toman values and compare safely to order totals.
@@ -31,7 +33,17 @@ Status: implementation planning only. No database, deployed function, site, or p
 
 ## Implementation order
 
-### Function 1 — create_order_payment_parts
+### Function 1 — review existing `create_guest_payment_parts_v1` (do not duplicate)
+
+The live database already has this function. Next work is to obtain and review its complete definition, compare it against every invariant below, then run controlled tests in a safe test context. The current inventory output was truncated, so the complete body has not yet been verified. The branch has no matching SQL migration/source file for this live function yet; reconcile and preserve its source before any future deployment.
+
+Review points include: exact sum against `orders.final_amount`, canonical payload idempotency, phone/tracking-token checks, transfer receipt path validation, cheque details, credit account locking and overdue-debt blocking, and the seller-approval boundary for creating credit ledger debt.
+
+### Function 2 — create_order_payment_parts (legacy planned name; do not implement if it duplicates the live function)
+
+Do not create this under a second name until the existing function has been reviewed and proven insufficient. If it already meets requirements, retain it and add only missing tests or narrowly scoped corrections after approval.
+
+### Function 3 — review_order_payment_part
 
 Proposed input:
 - `p_tracking_token uuid`
