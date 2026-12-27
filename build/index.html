@@ -1943,7 +1943,7 @@ async function refreshPaymentBalance(){
   }catch(error){
     el("paymentMessage").innerHTML='<p class="error">به‌روزرسانی وضعیت پرداخت ناموفق بود: '+esc(error.message)+'</p>';
   }finally{
-    button.disabled=false;button.textContent="به‌روزرسانی وضعیت و مبلغ باقی‌مانده";
+    button.disabled=false;
   }
 }
 function renderPaymentForm(){
