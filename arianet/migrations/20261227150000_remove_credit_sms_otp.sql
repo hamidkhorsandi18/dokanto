@@ -6,9 +6,6 @@
 -- Pre-conditions are checked at execution time. Any unexpected data/schema
 -- state raises an exception and aborts instead of deleting data.
 -- No CASCADE is used.
-
-BEGIN;
-
 DO $guard$
 DECLARE
   v_count bigint;
@@ -106,5 +103,3 @@ ALTER TABLE public.dokanto_platform_settings
 
 ALTER TABLE public.store_credit_accounts
   DROP COLUMN phone_verified_at RESTRICT;
-
-COMMIT;
