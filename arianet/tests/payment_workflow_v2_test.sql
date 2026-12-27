@@ -20,6 +20,12 @@ DECLARE
   v_expiry_token uuid;
   v_expiry_part uuid;
   v_expiry_status text;
+  v_partial_token uuid;
+  v_partial_request_1 uuid := gen_random_uuid();
+  v_partial_request_2 uuid := gen_random_uuid();
+  v_credit_part uuid;
+  v_cheque_part uuid;
+  v_balance_summary jsonb;
   v_result jsonb;
   v_retry jsonb;
   v_changed_blocked boolean := false;
@@ -242,7 +248,48 @@ BEGIN
     RAISE EXCEPTION 'لغو سفارش اعتباری بدهی را به‌درستی برنگرداند: %',v_balance;
   END IF;
 
-  RAISE NOTICE 'آزمون‌های پرداخت ترکیبی، idempotency، چک، اعتبار و بازپرداخت موفق بودند.';
+  -- آزمون جایگزینی فقط بخش ردشده و پرداخت بر اساس مبلغ باقی‌مانده.
+  INSERT INTO public.orders(
+    store_id, customer_name, customer_phone, shipping_address,
+    total_amount, discount_amount, final_amount
+  )
+  VALUES(v_store_id,'آزمون پرداخت جزئی','09111110004','نشانی آزمایشی',1000,0,1000)
+  RETURNING tracking_token INTO v_partial_token;
+
+  v_result := public.create_guest_payment_parts_v2(
+    v_partial_token,'09111110004',v_partial_request_1,
+    '[{"method":"store_credit","amount":400},{"method":"cheque","amount":600,"sayad_id":"TEST-SAYAD-003","due_date":"'||
+    (current_date+30)::text||'"}]'::jsonb
+  );
+
+  SELECT (x->>'payment_part_id')::uuid INTO v_credit_part
+  FROM jsonb_array_elements(v_result->'parts') AS x
+  WHERE x->>'method'='store_credit';
+
+  SELECT (x->>'payment_part_id')::uuid INTO v_cheque_part
+  FROM jsonb_array_elements(v_result->'parts') AS x
+  WHERE x->>'method'='cheque';
+
+  PERFORM public.review_order_payment_part_v1(v_credit_part,'approve','تأیید اعتبار جزئی');
+  PERFORM public.review_order_payment_part_v1(v_cheque_part,'reject','رد چک آزمایشی');
+
+  v_result := public.create_guest_payment_parts_v2(
+    v_partial_token,'09111110004',v_partial_request_2,
+    '[{"method":"transfer","amount":600}]'::jsonb
+  );
+
+  IF jsonb_array_length(v_result->'parts')<>1
+     OR (v_result->'parts'->0->>'amount')::numeric<>600 THEN
+    RAISE EXCEPTION 'پرداخت مجدد باید فقط مبلغ باقی‌مانده ۶۰۰ را ثبت کند';
+  END IF;
+
+  v_balance_summary := public.get_guest_payment_balance_v1(v_partial_token,'09111110004');
+  IF (v_balance_summary->>'remaining_amount')::numeric<>600
+     OR (v_balance_summary->>'can_submit_more')::boolean IS NOT FALSE THEN
+    RAISE EXCEPTION 'خلاصه مبلغ باقی‌مانده یا وضعیت انتظار پرداخت نادرست است';
+  END IF;
+
+  RAISE NOTICE 'آزمون‌های پرداخت ترکیبی، idempotency، چک، اعتبار، بازپرداخت، انقضا و جایگزینی جزء ردشده موفق بودند.';
 END
 $test$;
 
