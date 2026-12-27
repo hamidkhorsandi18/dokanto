@@ -611,6 +611,7 @@ async function recordCreditRepayment(e){
       method:"POST",
       body:JSON.stringify({p_account_id:accountId,p_amount:amount,p_request_id:requestId,p_note:note})
     });
+    try{localStorage.removeItem("dokanto_credit_repayment_"+accountId)}catch(e){}
     message("repaymentMsg","بازپرداخت با موفقیت در دفتر اعتبار ثبت شد.","ok");
     $("repaymentAmount").value="";$("repaymentNote").value="";
     await loadAll();
