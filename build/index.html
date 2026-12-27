@@ -1584,7 +1584,7 @@ el("checkoutForm").addEventListener("submit",async function(e){
     const requestId=getOrderRequestId(requestPayload);
 
     const activeCartId=cartId||await ensureGuestCart();
-    const result=await rpc("create_guest_order_v6",{
+    const orderArgs={
       p_cart_id:activeCartId,
       p_store_id:storeId,
       p_customer_name:customerName,
@@ -1594,7 +1594,29 @@ el("checkoutForm").addEventListener("submit",async function(e){
       p_discount_code:discountCode,
       p_request_id:requestId,
       p_fulfillment_method:fulfillmentMethod
-    });
+    };
+    let result;
+    try{
+      result=await rpc("create_guest_order_v6",orderArgs);
+    }catch(orderVersionError){
+      const missingV6=/PGRST202|could not find the function|create_guest_order_v6.*not found/i.test(orderVersionError.message||"");
+      if(fulfillmentMethod==="delivery"&&missingV6){
+        result=await rpc("create_guest_order_v5",{
+          p_cart_id:activeCartId,
+          p_store_id:storeId,
+          p_customer_name:customerName,
+          p_customer_phone:customerPhone,
+          p_shipping_address:shippingAddress,
+          p_items:items,
+          p_discount_code:discountCode,
+          p_request_id:requestId
+        });
+      }else if(fulfillmentMethod==="store_pickup"&&missingV6){
+        throw new Error("تحویل حضوری هنوز در دیتابیس آزمایشی فعال نشده است.");
+      }else{
+        throw orderVersionError;
+      }
+    }
 
     let token=result;
 
