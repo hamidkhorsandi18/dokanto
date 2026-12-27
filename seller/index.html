@@ -94,14 +94,14 @@
 <div class="muted">از گالری عکس انتخاب کنید یا با دوربین گوشی عکس بگیرید. حداکثر حجم: ۱۰ مگابایت.</div>
 <img id="pImagePreview" class="hidden" alt="پیش‌نمایش تصویر کالا" style="max-width:180px;max-height:180px;object-fit:contain;border-radius:12px;margin:8px 0">
 <label>یا نشانی اینترنتی تصویر</label><input id="pImage" type="url" placeholder="https://...">
-<button class="gold">ذخیره کالا</button><div id="productMsg"></div></form></section>
+<div class="row"><button id="productSubmitButton" class="gold">ذخیره کالا</button><button id="cancelEditButton" type="button" class="light hidden" onclick="cancelProductEdit()">لغو ویرایش</button></div><div id="productMsg"></div></form></section>
 </section>
 </main>
 <footer>طراحی و توسعه توسط حمیدرضا خرسندی شکیب | DOKANTO</footer>
 <script>
 const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 const KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
-let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[];
+let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],editingProductId=null;
 const $=id=>document.getElementById(id);
 function headers(extra={}){return {apikey:KEY,Authorization:"Bearer "+(session?.access_token||KEY),"Content-Type":"application/json",...extra}}
 async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{...headers(),...(options.headers||{})}});const t=await r.text();let data;try{data=t?JSON.parse(t):null}catch{data=t}if(!r.ok)throw new Error(data?.message||data?.msg||data?.hint||("خطای سرور: "+r.status));return data}
@@ -162,12 +162,16 @@ function renderProducts(){
       <div>${money(p.price)} · موجودی: ${Number(p.stock).toLocaleString("fa-IR")}</div>
       <div class="muted">${escapeHtml(p.description||"بدون توضیحات")}</div>
       <div class="item-actions">
+        <button type="button" class="light edit-product-btn" data-product-id="${escapeHtml(p.id)}">ویرایش کالا</button>
         <button type="button" class="light toggle-product-btn" data-product-id="${escapeHtml(p.id)}" data-active="${!p.is_active}">${p.is_active?"غیرفعال‌کردن":"فعال‌کردن"}</button>
       </div>
     </article>
   `).join(""):'هنوز کالایی ثبت نشده است.';
   $("productsList").querySelectorAll(".toggle-product-btn").forEach(button=>{
     button.addEventListener("click",()=>toggleProduct(button.dataset.productId,button.dataset.active==="true"));
+  });
+  $("productsList").querySelectorAll(".edit-product-btn").forEach(button=>{
+    button.addEventListener("click",()=>startEditProduct(button.dataset.productId));
   });
 }
 const statusFa={pending:"در انتظار بررسی",confirmed:"تأیید شده",processing:"در حال آماده‌سازی",ready_for_pickup:"آماده تحویل حضوری",shipped:"ارسال شده",delivered:"تحویل شده",cancelled:"لغو شده"};
@@ -300,19 +304,63 @@ async function createStore(e){
   }catch(error){message("storeMsg",error.message)}
   finally{button.disabled=false;button.textContent="ساخت فروشگاه"}
 }
+function startEditProduct(id){
+  const p=products.find(item=>item.id===id);if(!p)return;
+  editingProductId=id;
+  $("pName").value=p.name||"";
+  $("pPrice").value=p.price||"";
+  $("pStock").value=p.stock??0;
+  $("pDiscount").value=p.discount_percent??0;
+  $("pDescription").value=p.description||"";
+  $("pImage").value=p.image_url||"";
+  $("pImageFile").value="";
+  $("pImagePreview").classList.add("hidden");
+  $("productSubmitButton").textContent="ذخیره تغییرات";
+  $("cancelEditButton").classList.remove("hidden");
+  $("productMsg").innerHTML="";
+  showTab("add");
+  $("productForm").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function cancelProductEdit(){
+  editingProductId=null;
+  $("productForm").reset();$("pStock").value=0;$("pDiscount").value=0;
+  $("pImagePreview").classList.add("hidden");
+  $("productSubmitButton").textContent="ذخیره کالا";
+  $("cancelEditButton").classList.add("hidden");
+  $("productMsg").innerHTML="";
+}
 async function addProduct(e){
   e.preventDefault();$("productMsg").innerHTML="";
-  const submit=$("productForm").querySelector("button[type=submit],button:not([type])");
-  if(submit){submit.disabled=true;submit.textContent="در حال ذخیره…";}
+  const submit=$("productSubmitButton");
+  submit.disabled=true;submit.textContent="در حال ذخیره…";
   try{
     const file=$("pImageFile").files?.[0];
-    const imageUrl=file?await uploadProductImage(file):($("pImage").value.trim()||null);
-    const payload={store_id:storeId,name:$("pName").value.trim(),price:Number($("pPrice").value),stock:Number($("pStock").value),discount_percent:Number($("pDiscount").value||0),description:$("pDescription").value.trim()||null,image_url:imageUrl,is_active:true};
-    await request("/rest/v1/products",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify(payload)});
-    $("productForm").reset();$("pStock").value=0;$("pDiscount").value=0;$("pImagePreview").classList.add("hidden");
-    message("productMsg","کالا با موفقیت ثبت شد.","ok");await loadAll();showTab("products");
-  }catch(e){message("productMsg",e.message)}
-  finally{if(submit){submit.disabled=false;submit.textContent="ذخیره کالا";}}
+    const current=editingProductId?products.find(p=>p.id===editingProductId):null;
+    const imageUrl=file?await uploadProductImage(file):($("pImage").value.trim()||current?.image_url||null);
+    const payload={
+      store_id:storeId,
+      name:$("pName").value.trim(),
+      price:Number($("pPrice").value),
+      stock:Number($("pStock").value),
+      discount_percent:Number($("pDiscount").value||0),
+      description:$("pDescription").value.trim()||null,
+      image_url:imageUrl,
+      is_active:current?current.is_active:true
+    };
+    if(editingProductId){
+      await request("/rest/v1/products?id=eq."+editingProductId+"&store_id=eq."+storeId,{
+        method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(payload)
+      });
+    }else{
+      await request("/rest/v1/products",{
+        method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify(payload)
+      });
+    }
+    cancelProductEdit();
+    message("productMsg",editingProductId?"":"کالا با موفقیت ثبت شد.","ok");
+    await loadAll();showTab("products");
+  }catch(error){message("productMsg",error.message)}
+  finally{submit.disabled=false;submit.textContent=editingProductId?"ذخیره تغییرات":"ذخیره کالا";}
 }
 function showTab(tab){["products","orders","add"].forEach(x=>$(x+"Tab").classList.toggle("hidden",x!==tab));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab))}
 $("orderSearch").addEventListener("input",renderOrders);$("loginForm").addEventListener("submit",login);
