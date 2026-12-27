@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101d32">
+<title>مدیریت دکانتو</title>
+<style>
+:root{--navy:#101d32;--navy2:#1c304b;--gold:#d8aa4b;--bg:#f3f5f8;--ink:#25344a;--muted:#738094;--line:#e4e9ef;--green:#21845b;--red:#b84545}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,Arial,sans-serif;line-height:1.8}button,input{font:inherit}button{border:0;border-radius:10px;padding:10px 14px;background:var(--navy);color:#fff;cursor:pointer}button.gold{background:var(--gold);color:#172238}button.light{background:#edf1f6;color:var(--navy)}button.danger{background:#fff0f0;color:var(--red)}button:disabled{opacity:.55;cursor:not-allowed}input{border:1px solid var(--line);border-radius:10px;padding:11px;background:#fff;color:var(--ink);width:100%;margin:5px 0 12px}.top{background:var(--navy);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}.brand{font-size:21px;font-weight:900;color:var(--gold)}.wrap{max-width:1100px;margin:22px auto;padding:0 14px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:15px;box-shadow:0 7px 24px #101d3209}.login{max-width:430px;margin:9vh auto}.muted{font-size:13px;color:var(--muted)}.hidden{display:none!important}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.stat{background:#f7f8fb;border-radius:12px;padding:14px}.stat b{display:block;font-size:23px;color:var(--navy)}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.store{border:1px solid var(--line);border-radius:13px;padding:15px;margin:11px 0}.store h3{margin:0}.flags{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.flag{display:flex;gap:8px;align-items:center;background:#f7f8fa;border-radius:9px;padding:9px;font-size:13px}.flag input{width:auto;margin:0}.badge{font-size:12px;padding:3px 9px;border-radius:20px;background:#eef2f6}.badge.green{background:#e8f6ef;color:var(--green)}.badge.red{background:#fff0f0;color:var(--red)}.msg{padding:10px;border-radius:9px;margin:10px 0;font-size:13px}.err{background:#fff0f0;color:var(--red)}.ok{background:#e8f6ef;color:var(--green)}footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
+@media(max-width:650px){.grid{grid-template-columns:1fr 1fr}.flags{grid-template-columns:1fr 1fr}.wrap{margin:14px auto}.panel{padding:14px}.top{padding:11px 13px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><div class="brand">DOKANTO | دکانتو</div><small>پنل مدیریت مرکزی</small></div>
+  <button id="logoutBtn" class="light hidden" type="button">خروج</button>
+</header>
+<main class="wrap">
+  <section id="loginView" class="panel login">
+    <h1 style="margin-top:0">ورود مدیریت</h1>
+    <p class="muted">فقط حساب‌هایی با دسترسی امن مدیریت مرکزی می‌توانند وارد این بخش شوند.</p>
+    <form id="loginForm">
+      <label>ایمیل یا شماره موبایل</label><input id="loginId" autocomplete="username" required>
+      <label>رمز عبور</label><input id="password" type="password" autocomplete="current-password" required>
+      <button class="gold" style="width:100%">ورود</button>
+    </form>
+    <div id="loginMsg"></div>
+  </section>
+  <section id="appView" class="hidden">
+    <div class="panel">
+      <div class="row"><div><h2 style="margin:0">مدیریت فروشگاه‌ها</h2><div id="adminLabel" class="muted"></div></div><button id="refreshBtn" class="light" type="button">به‌روزرسانی</button></div>
+      <p class="muted">فعال‌سازی فروشگاه و کنترل نمایش دکمه تماس، واتساپ و تبلیغات از این بخش انجام می‌شود. تبلیغات به موقعیت جغرافیایی وابسته نیست.</p>
+      <input id="searchInput" placeholder="جست‌وجو با نام یا شناسه فروشگاه">
+      <div id="pageMsg"></div>
+    </div>
+    <div class="grid">
+      <div class="stat"><span class="muted">کل فروشگاه‌ها</span><b id="totalStores">۰</b></div>
+      <div class="stat"><span class="muted">فروشگاه‌های فعال</span><b id="activeStores">۰</b></div>
+      <div class="stat"><span class="muted">غیرفعال‌ها</span><b id="inactiveStores">۰</b></div>
+    </div>
+    <section class="panel"><div id="storesList" class="muted">در حال دریافت فروشگاه‌ها…</div></section>
+  </section>
+</main>
+<footer>طراحی و توسعه توسط حمیدرضا خرسندی شکیب | DOKANTO</footer>
+<script>
+const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
+const KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
+let session=null,adminUser=null,stores=[];
+const $=id=>document.getElementById(id);
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function headers(extra={}){return {apikey:KEY,Authorization:"Bearer "+(session?.access_token||KEY),"Content-Type":"application/json",...extra}}
+async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{...headers(),...(options.headers||{})}});const raw=await r.text();let data;try{data=raw?JSON.parse(raw):null}catch{data=raw}if(!r.ok)throw new Error(data?.message||data?.msg||data?.hint||("خطای سرور: "+r.status));return data}
+function msg(id,text,type="err"){$(id).innerHTML='<div class="msg '+type+'">'+esc(text)+'</div>'}
+async function login(e){e.preventDefault();$("loginMsg").innerHTML="";const identity=$("loginId").value.trim(),password=$("password").value;try{const body=identity.includes("@")?{email:identity,password}:{phone:identity,password};const data=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify(body)});if(!data?.access_token)throw new Error("ورود انجام نشد.");session=data;sessionStorage.setItem("dokanto_management_session",JSON.stringify(data));await enterApp()}catch(error){msg("loginMsg",error.message)}}
+async function enterApp(){const user=await request("/auth/v1/user");if(user?.app_metadata?.dokanto_role!=="platform_admin"){logout();throw new Error("این حساب دسترسی مدیریت مرکزی ندارد. نقش امن platform_admin باید توسط مدیر سامانه برای حساب فعال شود.")}adminUser=user;$("adminLabel").textContent=user.email||user.phone||"مدیر سامانه";$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");await loadStores()}
+async function restore(){try{const raw=sessionStorage.getItem("dokanto_management_session");if(raw){session=JSON.parse(raw);await enterApp()}}catch(error){logout();msg("loginMsg",error.message)}}
+function logout(){session=null;adminUser=null;sessionStorage.removeItem("dokanto_management_session");$("appView").classList.add("hidden");$("logoutBtn").classList.add("hidden");$("loginView").classList.remove("hidden")}
+async function loadStores(){try{const result=await request("/rest/v1/rpc/management_list_stores",{method:"POST",body:"{}"});stores=Array.isArray(result)?result:[];$("totalStores").textContent=stores.length.toLocaleString("fa-IR");$("activeStores").textContent=stores.filter(s=>s.is_active).length.toLocaleString("fa-IR");$("inactiveStores").textContent=stores.filter(s=>!s.is_active).length.toLocaleString("fa-IR");renderStores();$("pageMsg").innerHTML=""}catch(error){msg("pageMsg",error.message);$("storesList").textContent="دریافت فهرست فروشگاه‌ها ناموفق بود."}}
+function renderStores(){const q=$("searchInput").value.trim().toLowerCase();const filtered=stores.filter(s=>!q||String(s.name||"").toLowerCase().includes(q)||String(s.id||"").toLowerCase().includes(q));$("storesList").innerHTML=filtered.length?filtered.map(s=>`
+  <article class="store" data-store-id="${esc(s.id)}">
+    <div class="row"><div><h3>${esc(s.name||"فروشگاه بدون نام")}</h3><div class="muted">${esc(s.id)}</div><div class="muted">شناسه مالک: ${esc(s.owner_id)}</div></div><span class="badge ${s.is_active?"green":"red"}">${s.is_active?"فعال":"غیرفعال"}</span></div>
+    <div class="flags">
+      <label class="flag"><input type="checkbox" data-feature="phone" ${s.show_phone_button?"checked":""}> دکمه تماس</label>
+      <label class="flag"><input type="checkbox" data-feature="whatsapp" ${s.show_whatsapp_button?"checked":""}> دکمه واتساپ</label>
+      <label class="flag"><input type="checkbox" data-feature="ads" ${s.ads_enabled?"checked":""}> تبلیغات فروشگاه</label>
+    </div>
+    <div class="row"><button type="button" class="light save-features">ذخیره قابلیت‌ها</button><button type="button" class="${s.is_active?"danger":"gold"} toggle-active" data-active="${!s.is_active}">${s.is_active?"غیرفعال‌کردن فروشگاه":"فعال‌کردن فروشگاه"}</button></div>
+    <div class="store-msg"></div>
+  </article>
+`).join(""):"فروشگاهی مطابق جست‌وجو پیدا نشد.";
+$("storesList").querySelectorAll(".store").forEach(card=>{
+  const id=card.dataset.storeId;
+  card.querySelector(".save-features").addEventListener("click",()=>saveFeatures(card,id));
+  card.querySelector(".toggle-active").addEventListener("click",()=>setActive(card,id,card.querySelector(".toggle-active").dataset.active==="true"));
+})}
+async function saveFeatures(card,id){const buttons=card.querySelectorAll("button");buttons.forEach(b=>b.disabled=true);try{const values={p_store_id:id,p_show_phone_button:card.querySelector('[data-feature="phone"]').checked,p_show_whatsapp_button:card.querySelector('[data-feature="whatsapp"]').checked,p_ads_enabled:card.querySelector('[data-feature="ads"]').checked};await request("/rest/v1/rpc/management_set_store_public_features",{method:"POST",body:JSON.stringify(values)});msgForCard(card,"قابلیت‌های فروشگاه ذخیره شد.","ok");const store=stores.find(x=>x.id===id);if(store){store.show_phone_button=values.p_show_phone_button;store.show_whatsapp_button=values.p_show_whatsapp_button;store.ads_enabled=values.p_ads_enabled}}catch(error){msgForCard(card,error.message)}finally{buttons.forEach(b=>b.disabled=false)}}
+async function setActive(card,id,active){const buttons=card.querySelectorAll("button");buttons.forEach(b=>b.disabled=true);try{await request("/rest/v1/rpc/management_set_store_active",{method:"POST",body:JSON.stringify({p_store_id:id,p_is_active:active})});const store=stores.find(x=>x.id===id);if(store)store.is_active=active;renderStores();$("totalStores").textContent=stores.length.toLocaleString("fa-IR");$("activeStores").textContent=stores.filter(s=>s.is_active).length.toLocaleString("fa-IR");$("inactiveStores").textContent=stores.filter(s=>!s.is_active).length.toLocaleString("fa-IR")}catch(error){msgForCard(card,error.message);buttons.forEach(b=>b.disabled=false)}}
+function msgForCard(card,text,type="err"){const target=card.querySelector(".store-msg");target.innerHTML='<div class="msg '+type+'">'+esc(text)+'</div>'}
+$("loginForm").addEventListener("submit",login);
+$("logoutBtn").addEventListener("click",logout);
+$("refreshBtn").addEventListener("click",loadStores);
+$("searchInput").addEventListener("input",renderStores);
+restore();
+</script>
+</body>
+</html>
