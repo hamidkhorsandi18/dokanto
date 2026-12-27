@@ -40,20 +40,28 @@
 - آزمون قراردادی SQL برای بررسی وجود جدول‌ها، فعال بودن RLS، محدودیت دسترسی مستقیم و مجوز اجرای توابع.
 - هیچ‌یک از فایل‌های SQL جدید در دیتابیس زنده اجرا نشده‌اند.
 
-## ترتیب migrationهای آماده/نیازمند بررسی
+## وضعیت migration ledger در آخرین خواندن Arianet
 
-قبل از اجرا باید ترتیب، وابستگی‌ها و وضعیت ثبت‌شدن هر migration در دیتابیس دوباره بررسی شود:
+چهار migration زیر در دیتابیس زنده ثبت شده‌اند:
+
+- `20260101000000_example.sql`
+- `20261227090000_guest_cart_ownership.sql`
+- `20261227110000_store_stock_display_setting.sql`
+- `20261227120000_guest_cart_read_reservations.sql`
+
+برای فایل `20261227120000_guest_cart_read_reservations.sql`، checksum محاسبه‌شده از محتوای فعلی شاخه آزمایشی با checksum ثبت‌شده در ledger برابر بود. این migration دوباره اجرا نمی‌شود.
+
+## migrationهای باقی‌مانده برای بررسی
 
 1. `20261226130000_harden_cart_reservation_lock_order.sql`
 2. `20261226150000_disable_unbound_cart_reservations.sql`
-3. `20261227120000_guest_cart_read_reservations.sql`
-4. `20261227160000_grant_public_store_list.sql`
-5. `20261227170000_guest_checkout_fulfillment_options.sql`
-6. `20261227180000_platform_management_and_public_features.sql`
-7. `20261227190000_secure_guest_payment_workflow_v2.sql`
-8. `20261227200000_platform_ads_subscriptions_reporting.sql`
+3. `20261227160000_grant_public_store_list.sql`
+4. `20261227170000_guest_checkout_fulfillment_options.sql`
+5. `20261227180000_platform_management_and_public_features.sql`
+6. `20261227190000_secure_guest_payment_workflow_v2.sql`
+7. `20261227200000_platform_ads_subscriptions_reporting.sql`
 
-**مهم:** ترتیب بالا فهرست بررسی است، نه مجوز اجرای migration. پیش از هر اجرا باید checksum فایل‌ها با وضعیت migration ledger تطبیق داده شود و وابستگی‌ها بررسی شوند.
+**مهم:** دو migration با تاریخ نام‌گذاری ۲۶ دسامبر هنوز در ledger دیده نمی‌شوند، در حالی که migrationهای ۲۷ دسامبر ثبت شده‌اند. پیش از هر اجرا باید ترتیب پذیرفته‌شده توسط Arianet و وابستگی‌های این دو فایل بررسی شود. فهرست بالا مجوز اجرا نیست.
 
 ## تصمیم محصولی بازمانده
 
