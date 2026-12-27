@@ -57,7 +57,7 @@ SET search_path TO 'pg_catalog', 'public'
 AS $function$
 BEGIN
   IF p_ad_id IS NULL OR p_store_id IS NULL OR p_event_id IS NULL
-     OR p_event_type NOT IN ('impression','click') THEN
+     OR p_event_type IS NULL OR p_event_type NOT IN ('impression','click') THEN
     RETURN false;
   END IF;
   IF NOT EXISTS (
