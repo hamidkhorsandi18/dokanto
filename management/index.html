@@ -154,7 +154,7 @@ function renderSubscriptionStores(){
   $("subscriptionStore").innerHTML=stores.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name||x.id)+'</option>').join("");
 }
 function renderAds(items){
-  $("adsList").innerHTML=items.length?items.map(a=>'<article class="store"><div class="row"><strong>'+esc(a.title)+'</strong><span class="badge '+(a.is_active?"green":"red")+'">'+(a.is_active?"فعال":"غیرفعال")+'</span></div><div class="muted">'+esc(a.body||"بدون توضیح")+'</div><div class="muted">از '+esc(localDate(a.starts_at))+' تا '+esc(localDate(a.ends_at))+'</div><div class="muted">تعداد فروشگاه‌های انتخاب‌شده: '+faNum((a.store_ids||[]).length)+'</div><button type="button" class="light edit-ad" data-id="'+esc(a.id)+'">ویرایش</button></article>').join(""):"تبلیغی ثبت نشده است.";
+  $("adsList").innerHTML=items.length?items.map(a=>'<article class="store"><div class="row"><strong>'+esc(a.title)+'</strong><span class="badge '+(a.is_active?"green":"red")+'">'+(a.is_active?"فعال":"غیرفعال")+'</span></div><div class="muted">'+esc(a.body||"بدون توضیح")+'</div><div class="muted">از '+esc(localDate(a.starts_at))+' تا '+esc(localDate(a.ends_at))+'</div><div class="muted">فروشگاه‌های انتخاب‌شده: '+faNum((a.store_ids||[]).length)+' · نمایش: '+faNum(a.impressions)+' · کلیک: '+faNum(a.clicks)+'</div><button type="button" class="light edit-ad" data-id="'+esc(a.id)+'">ویرایش</button></article>').join(""):"تبلیغی ثبت نشده است.";
   $("adsList").querySelectorAll(".edit-ad").forEach(b=>b.addEventListener("click",()=>editAd(items.find(a=>a.id===b.dataset.id))));
 }
 function editAd(a){
