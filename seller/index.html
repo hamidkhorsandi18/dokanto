@@ -162,7 +162,7 @@
 <script>
 const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 const KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
-let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],creditBalances=[],creditBalanceReady=false,editingProductId=null,storeSubscription=null;
+let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],creditBalances=[],creditBalanceReady=false,editingProductId=null,storeSubscription=null,financeCapabilities=null;
 const $=id=>document.getElementById(id);
 function headers(extra={}){return {apikey:KEY,Authorization:"Bearer "+(session?.access_token||KEY),"Content-Type":"application/json",...extra}}
 async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{...headers(),...(options.headers||{})}});const t=await r.text();let data;try{data=t?JSON.parse(t):null}catch{data=t}if(!r.ok)throw new Error(data?.message||data?.msg||data?.hint||("خطای سرور: "+r.status));return data}
@@ -197,15 +197,16 @@ async function selectStore(){storeId=$("storeSelect").value;await loadAll()}
 async function loadAll(){
   if(!storeId)return;
   try{
-    const [p,o,parts,accounts,balances,subscription]=await Promise.all([
+    const [p,o,parts,accounts,balances,subscription,capabilities]=await Promise.all([
       request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),
       request("/rest/v1/orders?select=id,customer_name,customer_phone,total_amount,discount_amount,final_amount,payment_status,order_status,fulfillment_method,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100"),
       request("/rest/v1/order_payment_parts?select=id,order_id,store_id,method,amount,status,created_at,review_note&store_id=eq."+storeId+"&order=created_at.desc"),
       request("/rest/v1/store_credit_accounts?select=id,customer_name,customer_phone,credit_limit,credit_due_days,is_active,updated_at&store_id=eq."+storeId+"&order=updated_at.desc").catch(()=>request("/rest/v1/store_credit_accounts?select=id,customer_name,customer_phone,credit_limit,is_active,updated_at&store_id=eq."+storeId+"&order=updated_at.desc").then(rows=>rows.map(row=>({...row,credit_due_days:30})))),
       request("/rest/v1/rpc/get_store_credit_balances_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>null),
       request("/rest/v1/rpc/seller_get_store_subscription_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>null),
+      request("/rest/v1/rpc/seller_get_finance_capabilities_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>null),
     ]);
-    products=p||[];orders=o||[];paymentParts=parts||[];creditAccounts=accounts||[];creditBalanceReady=Array.isArray(balances);creditBalances=creditBalanceReady?balances:[];storeSubscription=Array.isArray(subscription)?subscription[0]||null:subscription||null;
+    products=p||[];orders=o||[];paymentParts=parts||[];creditAccounts=accounts||[];financeCapabilities=capabilities||null;creditBalanceReady=Array.isArray(balances)&&financeCapabilities?.balances===true;creditBalances=creditBalanceReady?balances:[];storeSubscription=Array.isArray(subscription)?subscription[0]||null:subscription||null;
     const orderIds=orders.map(x=>x.id);
     const partIds=paymentParts.map(x=>x.id);
     const [items,receipts,chequeRows]=await Promise.all([
@@ -489,14 +490,16 @@ async function addProduct(e){
 function renderPayments(){
   const capabilityNotice=$("paymentCapabilityNotice");
   if(capabilityNotice){
-    capabilityNotice.textContent=creditBalanceReady
-      ?"توابع امن مالی در دسترس هستند؛ عملیات بررسی، ساخت حساب اعتباری و ثبت بازپرداخت فعال است."
-      :"عملیات مالی موقتاً غیرفعال است؛ تا تأیید دسترسی توابع امن سرور، بررسی پرداخت، ساخت حساب اعتباری و ثبت بازپرداخت انجام نمی‌شود.";
+    const caps=financeCapabilities||{};
+    const ready=[caps.review_payment,caps.cheque_status,caps.credit_account,caps.credit_repayment,caps.balances].filter(Boolean).length;
+    capabilityNotice.textContent=ready===5
+      ?"همه قابلیت‌های امن مالی شناسایی شدند."
+      :"بخشی از توابع امن مالی هنوز روی سرور فعال نیست؛ فقط عملیات دارای تابع تأییدشده فعال خواهد بود ("+ready+" از ۵).";
   }
   const creditAccountSubmit=$("creditAccountForm")?.querySelector('button[type="submit"]');
   const creditRepaymentSubmit=$("creditRepaymentForm")?.querySelector('button[type="submit"]');
-  if(creditAccountSubmit)creditAccountSubmit.disabled=!creditBalanceReady;
-  if(creditRepaymentSubmit)creditRepaymentSubmit.disabled=!creditBalanceReady;
+  if(creditAccountSubmit)creditAccountSubmit.disabled=financeCapabilities?.credit_account!==true;
+  if(creditRepaymentSubmit)creditRepaymentSubmit.disabled=financeCapabilities?.credit_repayment!==true;
   const method={transfer:"کارت‌به‌کارت",cheque:"چک صیادی",store_credit:"اعتبار فروشگاه"};
   const status={pending:"در انتظار بررسی",submitted:"ارسال شده",approved:"تأیید شده",accepted:"تأیید شده و در انتظار وصول",rejected:"رد شده",due:"سررسیدنشده",settled:"تسویه‌شده",cleared:"وصول‌شده",bounced:"برگشت‌خورده",cancelled:"لغوشده"};
   $("paymentPartsList").innerHTML=paymentParts.length?paymentParts.map(part=>{
@@ -504,13 +507,13 @@ function renderPayments(){
     const receipt=paymentReceipts.find(r=>r.payment_part_id===part.id&&r.status==="pending");
     const cheque=cheques.find(c=>c.payment_part_id===part.id);
     let actions="";
-    if(creditBalanceReady&&part.method==="transfer"&&part.status==="submitted"&&receipt){
+    if(financeCapabilities?.review_payment===true&&part.method==="transfer"&&part.status==="submitted"&&receipt){
       actions='<button type="button" class="light review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="approve">تأیید رسید</button><button type="button" class="danger review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="reject">رد رسید</button>';
-    }else if(creditBalanceReady&&part.method==="cheque"&&part.status==="pending"&&cheque?.status==="submitted"){
+    }else if(financeCapabilities?.review_payment===true&&part.method==="cheque"&&part.status==="pending"&&cheque?.status==="submitted"){
       actions='<button type="button" class="light review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="approve">تأیید چک</button><button type="button" class="danger review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="reject">رد چک</button>';
-    }else if(creditBalanceReady&&part.method==="cheque"&&part.status==="due"&&cheque?.status==="accepted"){
+    }else if(financeCapabilities?.cheque_status===true&&part.method==="cheque"&&part.status==="due"&&cheque?.status==="accepted"){
       actions='<button type="button" class="light cheque-status-btn" data-id="'+escapeHtml(part.id)+'" data-status="cleared">ثبت وصول چک</button><button type="button" class="danger cheque-status-btn" data-id="'+escapeHtml(part.id)+'" data-status="bounced">ثبت برگشت چک</button>';
-    }else if(creditBalanceReady&&part.method==="store_credit"&&part.status==="pending"){
+    }else if(financeCapabilities?.review_payment===true&&part.method==="store_credit"&&part.status==="pending"){
       actions='<button type="button" class="light review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="approve">تأیید اعتبار</button><button type="button" class="danger review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="reject">رد اعتبار</button>';
     }
     return '<article class="item"><div class="row"><b>'+escapeHtml(method[part.method]||part.method)+'</b><span class="badge">'+escapeHtml(status[part.status]||part.status)+'</span></div>'+
