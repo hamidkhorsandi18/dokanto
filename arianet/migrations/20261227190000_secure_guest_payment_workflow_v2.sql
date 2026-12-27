@@ -455,6 +455,7 @@ DECLARE
   v_extension text;
   v_expected_path text;
   v_receipt_id uuid;
+  v_existing_receipt record;
 BEGIN
   IF p_tracking_token IS NULL OR p_payment_part_id IS NULL OR p_request_id IS NULL
      OR p_content_type IS NULL
@@ -500,6 +501,26 @@ BEGIN
 
   IF p_receipt_path IS DISTINCT FROM v_expected_path THEN
     RAISE EXCEPTION 'مسیر رسید با مجوز بارگذاری مطابقت ندارد';
+  END IF;
+
+  SELECT r.id, r.receipt_storage_path
+  INTO v_existing_receipt
+  FROM public.order_payment_receipts AS r
+  WHERE r.payment_part_id = v_part.id
+    AND r.status = 'pending'
+  ORDER BY r.submitted_at DESC
+  LIMIT 1
+  FOR UPDATE;
+
+  IF FOUND THEN
+    IF v_existing_receipt.receipt_storage_path = v_expected_path THEN
+      RETURN jsonb_build_object(
+        'receipt_id', v_existing_receipt.id,
+        'payment_part_id', v_part.id,
+        'status', 'pending'
+      );
+    END IF;
+    RAISE EXCEPTION 'برای این جزء پرداخت یک رسید در انتظار بررسی وجود دارد';
   END IF;
 
   INSERT INTO public.order_payment_receipts(
