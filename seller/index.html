@@ -77,7 +77,25 @@ const paymentFa={pending:"پرداخت نشده",submitted:"رسید ارسال 
 function paymentLabel(value){const key=String(value??"").trim().toLowerCase();if(key==="pending")return "پرداخت نشده";if(key==="submitted")return "رسید ارسال شده؛ در انتظار بررسی";if(key==="paid")return "پرداخت تأیید شده";if(key==="rejected")return "پرداخت رد شده";return "وضعیت پرداخت نامشخص";}
 function renderOrders(){$("ordersList").innerHTML=orders.length?orders.map(o=>'<article class="item"><div class="row"><h3>سفارش '+escapeHtml(o.id.slice(0,8))+'</h3><span class="badge">'+escapeHtml(statusFa[o.order_status]||o.order_status)+'</span></div><div>'+escapeHtml(o.customer_name)+' · '+escapeHtml(o.customer_phone)+'</div><div>'+money(o.final_amount)+' · '+(o.fulfillment_method==="store_pickup"?"تحویل حضوری":"ارسال")+'</div><div class="muted">پرداخت: '+escapeHtml(paymentLabel(o.payment_status))+' · '+new Date(o.created_at).toLocaleString("fa-IR")+'</div><div class="item-actions">'+orderActions(o)+'</div></article>').join(""):'هنوز سفارشی ثبت نشده است.'}
 function orderActions(o){const opts={pending:[["confirmed","تأیید سفارش"],["cancelled","لغو"]],confirmed:[["processing","شروع آماده‌سازی"],["cancelled","لغو"]],processing:o.fulfillment_method==="store_pickup"?[["ready_for_pickup","آماده تحویل"],["cancelled","لغو"]]:[["shipped","ثبت ارسال"],["cancelled","لغو"]],ready_for_pickup:[["delivered","تحویل شد"],["cancelled","لغو"]],shipped:[["delivered","تحویل شد"]]};return (opts[o.order_status]||[]).map(x=>'<button class="'+(x[0]==="cancelled"?"danger":"light")+'" onclick="changeStatus(\''+o.id+'\',\''+x[0]+'\')">'+x[1]+'</button>').join("")}
-async function changeStatus(id,status){try{await request("/rest/v1/rpc/update_order_status",{method:"POST",body:JSON.stringify({p_order_id:id,p_new_status:status,p_reason:null})});await loadAll()}catch(e){const box=$("ordersList");let note=$("ordersError");if(!note){note=document.createElement("div");note.id="ordersError";note.className="msg err";box.prepend(note)}note.textContent=e.message||"تغییر وضعیت سفارش انجام نشد."}}
+async function changeStatus(id,status){
+  let reason=null;
+  if(status==="cancelled"){
+    const answer=prompt("دلیل لغو سفارش (اختیاری):","");
+    if(answer===null)return;
+    reason=answer.trim()||null;
+  }
+  try{
+    await request("/rest/v1/rpc/update_order_status",{
+      method:"POST",
+      body:JSON.stringify({p_order_id:id,p_new_status:status,p_reason:reason})
+    });
+    await loadAll();
+  }catch(e){
+    const box=$("ordersList");let note=$("ordersError");
+    if(!note){note=document.createElement("div");note.id="ordersError";note.className="msg err";box.prepend(note)}
+    note.textContent=e.message||"تغییر وضعیت سفارش انجام نشد.";
+  }
+}
 async function saveStockDisplay(enabled){try{await request("/rest/v1/stores?id=eq."+storeId,{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({show_stock:enabled})});const st=stores.find(x=>x.id===storeId);if(st)st.show_stock=enabled;message("stockDisplayMsg",enabled?"نمایش تعداد موجودی برای مشتریان فعال شد.":"نمایش تعداد موجودی برای مشتریان غیرفعال شد.","ok")}catch(e){$("showStockToggle").checked=!enabled;message("stockDisplayMsg",e.message)}}
 async function toggleProduct(id,active){try{await request("/rest/v1/products?id=eq."+id,{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({is_active:active})});await loadAll()}catch(e){alert(e.message)}}
 async function uploadProductImage(file){
