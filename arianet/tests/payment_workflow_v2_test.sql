@@ -263,12 +263,12 @@ BEGIN
   );
 
   SELECT (x->>'payment_part_id')::uuid INTO v_credit_part
-  FROM jsonb_array_elements(v_result->'parts') AS x
-  WHERE x->>'method'='store_credit';
+  FROM jsonb_array_elements(v_result->'parts') AS item(value)
+  WHERE item.value->>'method'='store_credit';
 
   SELECT (x->>'payment_part_id')::uuid INTO v_cheque_part
-  FROM jsonb_array_elements(v_result->'parts') AS x
-  WHERE x->>'method'='cheque';
+  FROM jsonb_array_elements(v_result->'parts') AS item(value)
+  WHERE item.value->>'method'='cheque';
 
   PERFORM public.review_order_payment_part_v1(v_credit_part,'approve','تأیید اعتبار جزئی');
   PERFORM public.review_order_payment_part_v1(v_cheque_part,'reject','رد چک آزمایشی');
