@@ -90,6 +90,9 @@
 </div>
 </section>
 </div>
+<section class="item" id="sellerSubscriptionPanel">
+  <div class="row"><div><b>وضعیت اشتراک فروشگاه</b><div id="sellerSubscriptionInfo" class="muted">در حال دریافت وضعیت اشتراک…</div></div><span id="sellerSubscriptionBadge" class="badge">در حال بررسی</span></div>
+</section>
 <div class="grid">
 <div class="stat"><span class="muted">تعداد کالاها</span><b id="productCount">۰</b></div>
 <div class="stat"><span class="muted">کل سفارش‌ها</span><b id="orderCount">۰</b></div>
@@ -159,7 +162,7 @@
 <script>
 const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 const KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
-let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],creditBalances=[],creditBalanceReady=false,editingProductId=null;
+let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],creditBalances=[],creditBalanceReady=false,editingProductId=null,storeSubscription=null;
 const $=id=>document.getElementById(id);
 function headers(extra={}){return {apikey:KEY,Authorization:"Bearer "+(session?.access_token||KEY),"Content-Type":"application/json",...extra}}
 async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{...headers(),...(options.headers||{})}});const t=await r.text();let data;try{data=t?JSON.parse(t):null}catch{data=t}if(!r.ok)throw new Error(data?.message||data?.msg||data?.hint||("خطای سرور: "+r.status));return data}
@@ -194,14 +197,15 @@ async function selectStore(){storeId=$("storeSelect").value;await loadAll()}
 async function loadAll(){
   if(!storeId)return;
   try{
-    const [p,o,parts,accounts,balances]=await Promise.all([
+    const [p,o,parts,accounts,balances,subscription]=await Promise.all([
       request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),
       request("/rest/v1/orders?select=id,customer_name,customer_phone,total_amount,discount_amount,final_amount,payment_status,order_status,fulfillment_method,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100"),
       request("/rest/v1/order_payment_parts?select=id,order_id,store_id,method,amount,status,created_at,review_note&store_id=eq."+storeId+"&order=created_at.desc"),
       request("/rest/v1/store_credit_accounts?select=id,customer_name,customer_phone,credit_limit,credit_due_days,is_active,updated_at&store_id=eq."+storeId+"&order=updated_at.desc").catch(()=>request("/rest/v1/store_credit_accounts?select=id,customer_name,customer_phone,credit_limit,is_active,updated_at&store_id=eq."+storeId+"&order=updated_at.desc").then(rows=>rows.map(row=>({...row,credit_due_days:30})))),
       request("/rest/v1/rpc/get_store_credit_balances_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>null),
+      request("/rest/v1/rpc/seller_get_store_subscription_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>null),
     ]);
-    products=p||[];orders=o||[];paymentParts=parts||[];creditAccounts=accounts||[];creditBalanceReady=Array.isArray(balances);creditBalances=creditBalanceReady?balances:[];
+    products=p||[];orders=o||[];paymentParts=parts||[];creditAccounts=accounts||[];creditBalanceReady=Array.isArray(balances);creditBalances=creditBalanceReady?balances:[];storeSubscription=Array.isArray(subscription)?subscription[0]||null:subscription||null;
     const orderIds=orders.map(x=>x.id);
     const partIds=paymentParts.map(x=>x.id);
     const [items,receipts,chequeRows]=await Promise.all([
@@ -220,7 +224,7 @@ async function loadAll(){
     $("optCheque").checked=st?.accepts_cheque===true;$("optPickup").checked=st?.accepts_store_pickup===true;
     $("productCount").textContent=products.length;$("orderCount").textContent=orders.length;
     $("pendingCount").textContent=orders.filter(x=>x.order_status==="pending").length;
-    renderProducts();renderOrders();renderPayments();renderSellerReport();
+    renderProducts();renderOrders();renderPayments();renderSellerReport();renderSellerSubscription();
   }catch(e){
     $("productsList").textContent=e.message;$("ordersList").textContent=e.message;
     $("paymentPartsList").textContent=e.message;
@@ -644,6 +648,19 @@ async function recordCreditRepayment(e){
   finally{button.disabled=false;button.textContent="ثبت بازپرداخت"}
 }
 
+function renderSellerSubscription(){
+  const info=$("sellerSubscriptionInfo"),badge=$("sellerSubscriptionBadge");
+  if(!storeSubscription){
+    info.textContent="هنوز اطلاعات اشتراک از سامانه دریافت نشده است؛ پس از فعال‌شدن بخش اشتراک در سرور، وضعیت اینجا نمایش داده می‌شود.";
+    badge.textContent="نامشخص";badge.className="badge";return;
+  }
+  const labels={active:"فعال",pending:"در انتظار شروع یا پرداخت",expired:"منقضی",cancelled:"لغوشده"};
+  const plan=storeSubscription.plan_code==="annual_plus"?"سالانه پیشرفته":"سالانه پایه";
+  const end=storeSubscription.ends_at?new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium"}).format(new Date(storeSubscription.ends_at)):"نامشخص";
+  info.textContent=plan+" · پایان: "+end+" · روز باقی‌مانده: "+Number(storeSubscription.days_remaining||0).toLocaleString("fa-IR");
+  badge.textContent=labels[storeSubscription.status]||"نامشخص";
+  badge.className="badge "+(storeSubscription.is_current?"green":storeSubscription.status==="expired"?"red":"");
+}
 function renderSellerReport(){
   const paid=orders.filter(o=>o.payment_status==="paid");
   const revenue=paid.reduce((sum,o)=>sum+Number(o.final_amount||0),0);
