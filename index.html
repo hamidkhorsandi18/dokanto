@@ -704,7 +704,6 @@ footer strong{color:var(--gold-light)}
       <h3>ثبت روش‌های پرداخت</h3>
       <p id="paymentTotal" class="muted"></p>
       <div id="paymentHistory" class="muted"></div>
-      <button id="refreshPaymentBalanceButton" type="button" class="btn">به‌روزرسانی وضعیت و مبلغ باقی‌مانده</button>
       <p class="muted">می‌توانید مبلغ سفارش را بین چند روش تقسیم کنید؛ مجموع مبالغ باید دقیقاً برابر مبلغ نهایی باشد.</p>
       <form id="paymentForm">
         <div id="transferOption" class="item" hidden>
@@ -1635,7 +1634,6 @@ document.querySelectorAll('input[name="fulfillmentMethod"]').forEach(input=>{
 /* ثبت سفارش */
 
 el("paymentForm").addEventListener("submit",submitPaymentParts);
-el("refreshPaymentBalanceButton").addEventListener("click",refreshPaymentBalance);
 ["payTransferToggle","payChequeToggle","payCreditToggle"].forEach(id=>el(id).addEventListener("change",updatePaymentMethodFields));
 el("checkoutForm").addEventListener("submit",async function(e){
   e.preventDefault();
