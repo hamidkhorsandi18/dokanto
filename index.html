@@ -1802,7 +1802,10 @@ el("checkoutForm").addEventListener("submit",async function(e){
     const requestId=getOrderRequestId(requestPayload);
 
     const activeCartId=cartId||await ensureGuestCart();
-    const orderArgs={
+    const paymentParts=collectPreOrderPaymentParts();
+    const paymentRequestId=getPaymentRequestId(requestId);
+    const transferFile=el("prePayTransferReceipt").files?.[0]||null;
+    const result=await rpc("create_guest_order_with_payment_parts_v1",{
       p_cart_id:activeCartId,
       p_store_id:storeId,
       p_customer_name:customerName,
@@ -1810,50 +1813,28 @@ el("checkoutForm").addEventListener("submit",async function(e){
       p_shipping_address:shippingAddress,
       p_items:items,
       p_discount_code:discountCode,
-      p_request_id:requestId,
-      p_fulfillment_method:fulfillmentMethod
-    };
-    let result;
-    try{
-      result=await rpc("create_guest_order_v6",orderArgs);
-    }catch(orderVersionError){
-      const missingV6=/PGRST202|could not find the function|create_guest_order_v6.*not found/i.test(orderVersionError.message||"");
-      if(fulfillmentMethod==="delivery"&&missingV6){
-        result=await rpc("create_guest_order_v5",{
-          p_cart_id:activeCartId,
-          p_store_id:storeId,
-          p_customer_name:customerName,
-          p_customer_phone:customerPhone,
-          p_shipping_address:shippingAddress,
-          p_items:items,
-          p_discount_code:discountCode,
-          p_request_id:requestId
-        });
-      }else if(fulfillmentMethod==="store_pickup"&&missingV6){
-        throw new Error("تحویل حضوری هنوز در دیتابیس آزمایشی فعال نشده است.");
-      }else{
-        throw orderVersionError;
-      }
-    }
+      p_order_request_id:requestId,
+      p_fulfillment_method:fulfillmentMethod,
+      p_payment_request_id:paymentRequestId,
+      p_parts:paymentParts
+    });
 
-    let token=result;
-
-    if(Array.isArray(result)){
-      token=result[0];
-    }
-
-    if(token&&typeof token==="object"){
-      token=token.create_guest_order_v6||
-        token.create_guest_order_v5||
-        token.tracking_token||
-        token.id;
-    }
-
+    let token=result?.tracking_token;
+    if(Array.isArray(result))token=result[0]?.tracking_token||result[0];
     if(typeof token!=="string"||!token){
-      throw new Error(
-        "پاسخ معتبر از تابع ثبت سفارش دریافت نشد: "+
-        JSON.stringify(result)
-      );
+      throw new Error("پاسخ معتبر از ثبت یکپارچه سفارش و پرداخت دریافت نشد.");
+    }
+
+    const createdParts=Array.isArray(result?.payment?.parts)?result.payment.parts:[];
+    if(!createdParts.length)throw new Error("سرور سفارش را بدون تأیید اجزای پرداخت برنگرداند.");
+    let receiptWarning="";
+    const transferPart=createdParts.find(part=>part.method==="transfer");
+    if(transferPart&&transferFile){
+      try{
+        await uploadTransferReceipt(token,customerPhone,transferPart.payment_part_id,transferFile);
+      }catch(receiptError){
+        receiptWarning=" سفارش و جزء پرداخت ثبت شده‌اند، اما بارگذاری رسید کامل نشد. لطفاً از کد رهگیری استفاده کنید و برای تکمیل رسید دوباره تلاش کنید: "+receiptError.message;
+      }
     }
 
     window.lastTrackingToken=token;
@@ -1861,37 +1842,26 @@ el("checkoutForm").addEventListener("submit",async function(e){
     try{
       const orderStatusResult=await rpc("get_guest_order_status_v2",{p_tracking_token:token});
       const orderStatusRow=Array.isArray(orderStatusResult)?orderStatusResult[0]:orderStatusResult;
-      lastOrderFinalAmount=Number(orderStatusRow?.final_amount||0);
+      lastOrderFinalAmount=Number(orderStatusRow?.final_amount||result?.payment?.final_amount||0);
       lastOrderRemainingAmount=lastOrderFinalAmount;
-      try{
-        const balance=await rpc("get_guest_payment_balance_v1",{
-          p_tracking_token:token,p_phone:lastOrderPhone
-        });
-        lastOrderRemainingAmount=Number(balance?.remaining_amount??lastOrderFinalAmount);
-        lastOrderCanSubmitMore=balance?.can_submit_more!==false;
-        lastOrderPaymentParts=Array.isArray(balance?.parts)?balance.parts:[];
-      }catch(balanceError){
-        lastOrderRemainingAmount=lastOrderFinalAmount;
-        lastOrderCanSubmitMore=true;
-      }
-      renderPaymentForm();
-      el("payTransferToggle").checked=selectedOrderPaymentMethods.includes("transfer");
-      el("payChequeToggle").checked=selectedOrderPaymentMethods.includes("cheque");
-      el("payCreditToggle").checked=selectedOrderPaymentMethods.includes("store_credit");
-      updatePaymentMethodFields();
+      const balance=await rpc("get_guest_payment_balance_v1",{
+        p_tracking_token:token,p_phone:lastOrderPhone
+      });
+      lastOrderRemainingAmount=Number(balance?.remaining_amount??lastOrderFinalAmount);
+      lastOrderCanSubmitMore=balance?.can_submit_more===true;
+      lastOrderPaymentParts=Array.isArray(balance?.parts)?balance.parts:[];
     }catch(paymentInfoError){
-      lastOrderFinalAmount=0;
-      el("paymentPanel").hidden=true;
-      console.error("Payment form initialization failed:",paymentInfoError);
+      console.error("Payment summary load failed:",paymentInfoError);
     }
+    el("paymentPanel").hidden=true;
     clearOrderRequest();
 
     el("orderResult").hidden=false;
 
     el("orderResultText").innerHTML=
-      '<p class="success">سفارش با موفقیت ثبت شد.</p>'+
+      '<p class="success">سفارش و اجزای پرداخت با موفقیت و به‌صورت یکپارچه ثبت شدند.</p>'+
       '<p>کد رهگیری سفارش شما:</p>'+
-      '<p><b>'+esc(token)+'</b></p>'+
+      '<p><b>'+esc(token)+'</b></p>'+      (receiptWarning?'<p class="error">'+esc(receiptWarning)+'</p>':'')+
       '<button class="btn" type="button" onclick="copyTracking()">کپی کد رهگیری</button>'+
       '<button class="btn gold" type="button" onclick="openTrackingWithToken()">پیگیری سفارش</button>';
 
