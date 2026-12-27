@@ -29,8 +29,8 @@ BEGIN
     RAISE EXCEPTION 'شناسه درخواست سفارش و پرداخت الزامی است';
   END IF;
   -- Fail before order creation if the secure payment RPC prerequisite is absent.
-  IF to_regprocedure('public.create_guest_payment_parts_v2(uuid,text,uuid,jsonb)') IS NULL THEN
-    RAISE EXCEPTION 'تابع امن ثبت اجزای پرداخت نسخه ۲ هنوز در پایگاه داده نصب نشده است؛ سفارش ایجاد نشد';
+  IF to_regprocedure('public.create_guest_payment_parts_v1(uuid,text,uuid,jsonb)') IS NULL THEN
+    RAISE EXCEPTION 'تابع امن ثبت اجزای پرداخت نسخه ۱ در پایگاه داده موجود نیست؛ سفارش ایجاد نشد';
   END IF;
   IF v_method NOT IN ('delivery', 'store_pickup') THEN
     RAISE EXCEPTION 'روش دریافت سفارش معتبر نیست';
@@ -83,17 +83,55 @@ BEGIN
 
   -- Any validation or payment-part failure raises an exception and rolls back
   -- the order, inventory reservation consumption, and payment rows together.
-  v_payment_result := public.create_guest_payment_parts_v2(
+  v_payment_result := public.create_guest_payment_parts_v1(
     v_tracking_token,
     p_customer_phone,
     p_payment_request_id,
     p_parts
   );
 
-  IF jsonb_typeof(v_payment_result) IS DISTINCT FROM 'object'
-     OR jsonb_typeof(v_payment_result->'parts') IS DISTINCT FROM 'array'
-     OR jsonb_array_length(v_payment_result->'parts') = 0 THEN
+  IF v_payment_result IS NULL THEN
     RAISE EXCEPTION 'ثبت اجزای پرداخت ناموفق بود';
+  END IF;
+
+  -- Verify persisted payment components against the final order total.
+  IF (
+    SELECT coalesce(sum(p.amount),0)
+    FROM public.order_payment_parts AS p
+    JOIN public.orders AS o ON o.id=p.order_id
+    WHERE o.tracking_token=v_tracking_token
+      AND p.store_id=p_store_id
+      AND p.idempotency_key IS NOT NULL
+  ) <> (
+    SELECT o.final_amount
+    FROM public.orders AS o
+    WHERE o.tracking_token=v_tracking_token
+      AND o.store_id=p_store_id
+  ) THEN
+    RAISE EXCEPTION 'مجموع اجزای پرداخت باید دقیقاً برابر مبلغ نهایی سفارش باشد';
+  END IF;
+
+  SELECT jsonb_build_object(
+    'final_amount', o.final_amount,
+    'parts', coalesce(jsonb_agg(
+      jsonb_build_object(
+        'payment_part_id', p.id,
+        'method', p.method,
+        'amount', p.amount,
+        'status', p.status
+      ) ORDER BY p.created_at, p.id
+    ), '[]'::jsonb)
+  )
+  INTO v_payment_result
+  FROM public.orders AS o
+  LEFT JOIN public.order_payment_parts AS p ON p.order_id=o.id
+  WHERE o.tracking_token=v_tracking_token
+    AND o.store_id=p_store_id
+  GROUP BY o.id, o.final_amount;
+
+  IF jsonb_typeof(v_payment_result->'parts') IS DISTINCT FROM 'array'
+     OR jsonb_array_length(v_payment_result->'parts') = 0 THEN
+    RAISE EXCEPTION 'اجزای پرداخت سفارش ذخیره نشده‌اند';
   END IF;
 
   RETURN jsonb_build_object(
