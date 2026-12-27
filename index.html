@@ -738,6 +738,8 @@ let cartBusy={};
 let submitting=false;
 let paymentSubmitting=false;
 let lastOrderFinalAmount=0;
+let lastOrderRemainingAmount=0;
+let lastOrderCanSubmitMore=true;
 let lastOrderPhone="";
 let trackingBusy=false;
 let activeFilter="all";
@@ -1644,6 +1646,17 @@ el("checkoutForm").addEventListener("submit",async function(e){
       const orderStatusResult=await rpc("get_guest_order_status_v2",{p_tracking_token:token});
       const orderStatusRow=Array.isArray(orderStatusResult)?orderStatusResult[0]:orderStatusResult;
       lastOrderFinalAmount=Number(orderStatusRow?.final_amount||0);
+      lastOrderRemainingAmount=lastOrderFinalAmount;
+      try{
+        const balance=await rpc("get_guest_payment_balance_v1",{
+          p_tracking_token:token,p_phone:lastOrderPhone
+        });
+        lastOrderRemainingAmount=Number(balance?.remaining_amount??lastOrderFinalAmount);
+        lastOrderCanSubmitMore=balance?.can_submit_more!==false;
+      }catch(balanceError){
+        lastOrderRemainingAmount=lastOrderFinalAmount;
+        lastOrderCanSubmitMore=true;
+      }
       renderPaymentForm();
     }catch(paymentInfoError){
       lastOrderFinalAmount=0;
@@ -1737,9 +1750,15 @@ async function copyTracking(){
 }
 
 function renderPaymentForm(){
-  const total=Math.round(lastOrderFinalAmount);
+  const total=Math.round(lastOrderRemainingAmount||lastOrderFinalAmount);
   if(!Number.isSafeInteger(total)||total<=0){el("paymentPanel").hidden=true;return;}
-  el("paymentTotal").textContent="مبلغ نهایی سفارش: "+price(total)+" تومان";
+  el("paymentTotal").textContent="مبلغ باقی‌مانده برای پرداخت: "+price(total)+" تومان";
+  if(!lastOrderCanSubmitMore){
+    el("paymentForm").hidden=true;
+    el("paymentMessage").innerHTML='<p class="message">یک جزء پرداخت قبلی در انتظار بررسی فروشنده یا وصول چک است. پس از تعیین وضعیت آن، امکان ثبت مبلغ باقی‌مانده فراهم می‌شود.</p>';
+    el("paymentPanel").hidden=false;
+    return;
+  }
   el("transferOption").hidden=storeSettings.accepts_cash!==true;
   el("chequeOption").hidden=storeSettings.accepts_cheque!==true;
   el("creditOption").hidden=storeSettings.accepts_credit!==true;
