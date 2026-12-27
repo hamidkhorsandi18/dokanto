@@ -490,7 +490,7 @@ function renderPayments(){
     return '<article class="item"><div class="row"><b>'+escapeHtml(method[part.method]||part.method)+'</b><span class="badge">'+escapeHtml(status[part.status]||part.status)+'</span></div>'+
       '<div>سفارش: '+escapeHtml(String(part.order_id).slice(0,8))+' · '+escapeHtml(order?.customer_name||"")+'</div>'+
       '<div><b>'+money(part.amount)+'</b></div>'+
-      (receipt?'<div class="muted">رسید خصوصی: '+escapeHtml(status[receipt.status]||receipt.status)+' · '+new Date(receipt.submitted_at).toLocaleString("fa-IR")+'</div>':"")+
+      (receipt?'<div class="muted">رسید خصوصی: '+escapeHtml(status[receipt.status]||receipt.status)+' · '+new Date(receipt.submitted_at).toLocaleString("fa-IR")+' <button type="button" class="light receipt-open-btn" data-receipt-id="'+escapeHtml(receipt.id)+'">مشاهده رسید</button></div>':"")+
       (cheque?'<div class="muted">چک صیادی: '+escapeHtml(cheque.sayad_id)+' · سررسید '+escapeHtml(cheque.due_date)+'</div>':"")+
       (part.review_note?'<div class="muted">یادداشت: '+escapeHtml(part.review_note)+'</div>':"")+
       (actions?'<div class="item-actions">'+actions+'</div>':"")+
@@ -516,9 +516,21 @@ function renderPayments(){
   $("paymentPartsList").querySelectorAll(".review-part-btn").forEach(button=>{
     button.addEventListener("click",()=>reviewPaymentPart(button.dataset.id,button.dataset.decision));
   });
+  $("paymentPartsList").querySelectorAll(".receipt-open-btn").forEach(button=>{
+    button.addEventListener("click",()=>openPrivateReceipt(button.dataset.receiptId));
+  });
   $("paymentPartsList").querySelectorAll(".cheque-status-btn").forEach(button=>{
     button.addEventListener("click",()=>setChequeStatus(button.dataset.id,button.dataset.status));
   });
+}
+async function openPrivateReceipt(id){
+  try{
+    const result=await request("/functions/v1/create-private-receipt-download",{
+      method:"POST",body:JSON.stringify({receipt_id:id})
+    });
+    if(!result?.download_url)throw new Error("پیوند امن مشاهده رسید دریافت نشد.");
+    window.open(result.download_url,"_blank","noopener");
+  }catch(error){message("paymentActionMsg",error.message)}
 }
 async function reviewPaymentPart(id,decision){
   const note=prompt(decision==="approve"?"توضیح تأیید (اختیاری)":"دلیل رد (اختیاری)","") ;
