@@ -1096,28 +1096,6 @@ BEGIN
       updated_at=now()
   RETURNING id INTO v_id;
 
-  IF p_is_active IS FALSE THEN
-    WITH released AS (
-      UPDATE public.store_credit_reservations
-      SET status='released'
-      WHERE account_id=v_id AND status='active'
-      RETURNING payment_part_id,order_id
-    ), rejected_parts AS (
-      UPDATE public.order_payment_parts AS p
-      SET status='rejected',
-          review_note=coalesce(p.review_note,'حساب اعتباری غیرفعال شد'),
-          updated_at=now()
-      FROM released AS r
-      WHERE p.id=r.payment_part_id
-        AND p.status IN ('pending','submitted')
-      RETURNING p.order_id
-    )
-    UPDATE public.orders AS o
-    SET payment_status='rejected',updated_at=now()
-    WHERE o.id IN (SELECT order_id FROM released)
-      AND o.payment_status<>'paid';
-  END IF;
-
   RETURN v_id;
 END;
 $function$;
