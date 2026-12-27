@@ -1768,9 +1768,12 @@ async function refreshPaymentBalance(){
       el("paymentMessage").innerHTML='<p class="success">مبلغ سفارش کامل پرداخت یا تأیید شده است.</p>';
     }else if(lastOrderCanSubmitMore){
       el("paymentForm").hidden=false;
+      el("submitPaymentButton").disabled=false;
+      el("submitPaymentButton").textContent="ثبت اجزای پرداخت";
       el("paymentMessage").innerHTML='<p class="message">اکنون می‌توانید اجزای مبلغ باقی‌مانده را ثبت کنید.</p>';
     }else{
       el("paymentForm").hidden=true;
+      el("submitPaymentButton").disabled=true;
       el("paymentMessage").innerHTML='<p class="message">یک جزء پرداخت هنوز در انتظار بررسی فروشنده یا وصول چک است.</p>';
     }
   }catch(error){
