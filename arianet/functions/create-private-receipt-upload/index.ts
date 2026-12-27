@@ -144,7 +144,7 @@ Deno.serve(async (req) => {
     const response = await fetch(signEndpoint, {
       method: "POST",
       headers: { ...headers, "content-type": "application/json" },
-      body: JSON.stringify({}),
+      body: JSON.stringify({ upsert: true }),
     });
     const payload = await response.json().catch(() => ({}));
 
