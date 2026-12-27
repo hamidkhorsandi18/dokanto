@@ -381,11 +381,21 @@ BEGIN
   END IF;
 
   RETURN jsonb_build_object(
-    'balances', to_regprocedure('public.get_store_credit_balances_v1(uuid)') IS NOT NULL,
-    'review_payment', to_regprocedure('public.review_order_payment_part_v1(uuid,text,text)') IS NOT NULL,
-    'cheque_status', to_regprocedure('public.mark_order_cheque_status_v1(uuid,text,text)') IS NOT NULL,
-    'credit_account', to_regprocedure('public.upsert_store_credit_account_v1(uuid,text,text,numeric,integer,boolean)') IS NOT NULL,
-    'credit_repayment', to_regprocedure('public.record_store_credit_repayment_v1(uuid,numeric,uuid,text)') IS NOT NULL
+    'balances',
+      to_regprocedure('public.get_store_credit_balances_v1(uuid)') IS NOT NULL
+      AND has_function_privilege('authenticated','public.get_store_credit_balances_v1(uuid)','EXECUTE'),
+    'review_payment',
+      to_regprocedure('public.review_order_payment_part_v1(uuid,text,text)') IS NOT NULL
+      AND has_function_privilege('authenticated','public.review_order_payment_part_v1(uuid,text,text)','EXECUTE'),
+    'cheque_status',
+      to_regprocedure('public.mark_order_cheque_status_v1(uuid,text,text)') IS NOT NULL
+      AND has_function_privilege('authenticated','public.mark_order_cheque_status_v1(uuid,text,text)','EXECUTE'),
+    'credit_account',
+      to_regprocedure('public.upsert_store_credit_account_v1(uuid,text,text,numeric,integer,boolean)') IS NOT NULL
+      AND has_function_privilege('authenticated','public.upsert_store_credit_account_v1(uuid,text,text,numeric,integer,boolean)','EXECUTE'),
+    'credit_repayment',
+      to_regprocedure('public.record_store_credit_repayment_v1(uuid,numeric,uuid,text)') IS NOT NULL
+      AND has_function_privilege('authenticated','public.record_store_credit_repayment_v1(uuid,numeric,uuid,text)','EXECUTE')
   );
 END;
 $function$;
