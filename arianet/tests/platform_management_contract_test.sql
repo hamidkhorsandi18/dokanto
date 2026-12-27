@@ -17,7 +17,9 @@ DECLARE
     'seller_get_finance_capabilities_v1(uuid)',
     'seller_get_sales_report_v1(uuid,integer)',
     'management_list_complaints()',
-    'management_set_complaint_status(uuid,text,text)'
+    'management_set_complaint_status(uuid,text,text)',
+    'management_list_discount_codes()',
+    'management_save_discount_code(uuid,uuid,text,text,numeric,numeric,numeric,integer,timestamptz,timestamptz,boolean)'
   ];
 BEGIN
   IF to_regclass('public.platform_ads') IS NULL
