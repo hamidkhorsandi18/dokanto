@@ -1254,7 +1254,7 @@ function showFilteredProducts(){
 
 async function reserveQuantity(id,quantity){
   if(!cartId)await ensureGuestCart();
-  return await rpc("reserve_guest_cart_item",{
+  return await rpc("reserve_cart_item",{
     p_cart_id:cartId,
     p_store_id:storeId,
     p_product_id:id,
