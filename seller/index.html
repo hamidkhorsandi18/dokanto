@@ -187,9 +187,9 @@ async function loadAll(){
       request("/rest/v1/orders?select=id,customer_name,customer_phone,total_amount,discount_amount,final_amount,payment_status,order_status,fulfillment_method,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100"),
       request("/rest/v1/order_payment_parts?select=id,order_id,store_id,method,amount,status,created_at,review_note&store_id=eq."+storeId+"&order=created_at.desc"),
       request("/rest/v1/store_credit_accounts?select=id,customer_name,customer_phone,credit_limit,credit_due_days,is_active,updated_at&store_id=eq."+storeId+"&order=updated_at.desc").catch(()=>request("/rest/v1/store_credit_accounts?select=id,customer_name,customer_phone,credit_limit,is_active,updated_at&store_id=eq."+storeId+"&order=updated_at.desc").then(rows=>rows.map(row=>({...row,credit_due_days:30}))),
-      request("/rest/v1/rpc/get_store_credit_balances_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>[]),
+      request("/rest/v1/rpc/get_store_credit_balances_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>null),
     ]);
-    products=p||[];orders=o||[];paymentParts=parts||[];creditAccounts=accounts||[];creditBalances=balances||[];creditBalanceReady=Array.isArray(balances)&&balances.length>=0;
+    products=p||[];orders=o||[];paymentParts=parts||[];creditAccounts=accounts||[];creditBalanceReady=Array.isArray(balances);creditBalances=creditBalanceReady?balances:[];
     const orderIds=orders.map(x=>x.id);
     const partIds=paymentParts.map(x=>x.id);
     const [items,receipts,chequeRows]=await Promise.all([
