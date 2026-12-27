@@ -46,14 +46,23 @@ Responsibilities:
 - Confirm each payment part is internally complete (transfer: receipt object path; cheque: Sayad ID and due date; credit: active approved account).
 - Confirm total submitted components equal `orders.final_amount`.
 - Validate that any credit account belongs to the same store and customer phone; enforce available credit under row lock.
-- Insert all components, cheque details, receipt metadata and ledger charge in one database transaction.
+- Insert all payment components, cheque details, and transfer-receipt metadata in one database transaction.
+- For a store-credit component, create a locked, expiring credit reservation; do **not** create a debt/ledger charge at submission time. The product rule is that credit debt is created only after the seller approves that specific order.
+- Enforce the credit limit against the ledger balance plus all active reservations for that account.
+- Reject new credit use while an overdue balance remains unresolved. The overdue calculation must account for repayments so a fully repaid overdue charge does not block a customer forever.
 - Return stable part IDs and an idempotent result for safe retries.
 
-Important: do not implement a function that creates the payment parts in separate client calls; partial writes could leave an order with inconsistent totals.
+Required supporting records:
+- Add a request-idempotency record keyed by (order_id, request_id), storing the canonical payload and result. This avoids trying to reuse one idempotency key across multiple payment-part rows.
+- Add a store-credit reservation record keyed to the account/order/payment part, with amount, due date, status, expiry, and request idempotency linkage. Seller approval converts the reservation into one append-only ledger charge in the review function; rejection/cancellation releases it.
+
+Important: do not implement a function that creates the payment parts in separate client calls; partial writes could leave an order with inconsistent totals. Do not write a credit-ledger charge before seller approval.
 
 ### Function 2 — review_order_payment_part
 
 - Require an authenticated store owner.
+- On approval of a store-credit component, atomically consume its active reservation and create exactly one ledger charge; on rejection, release the reservation without creating debt.
+- On approval/rejection of transfer or cheque components, update the linked receipt/cheque and payment-part state consistently.
 - Verify ownership through the order's actual store, not the caller-supplied store ID.
 - Permit only valid transitions; record reviewer and timestamp.
 - Update receipt and payment-part status consistently.
