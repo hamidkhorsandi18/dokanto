@@ -483,6 +483,87 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.get_guest_payment_balance_v1(
+  p_tracking_token uuid,
+  p_phone text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE
+  v_order record;
+  v_phone text;
+  v_paid_total numeric := 0;
+  v_remaining numeric := 0;
+  v_parts jsonb := '[]'::jsonb;
+  v_can_submit boolean := false;
+BEGIN
+  IF p_tracking_token IS NULL OR p_phone IS NULL THEN
+    RAISE EXCEPTION 'اطلاعات سفارش معتبر نیست';
+  END IF;
+
+  v_phone := public.normalize_iran_phone(p_phone);
+  SELECT o.id,o.store_id,o.customer_phone,o.final_amount,o.order_status,o.payment_status
+  INTO v_order
+  FROM public.orders AS o
+  WHERE o.tracking_token=p_tracking_token;
+
+  IF NOT FOUND OR public.normalize_iran_phone(v_order.customer_phone)<>v_phone THEN
+    RAISE EXCEPTION 'سفارش پیدا نشد یا اطلاعات مشتری مطابقت ندارد';
+  END IF;
+
+  SELECT coalesce(sum(p.amount),0)
+  INTO v_paid_total
+  FROM public.order_payment_parts AS p
+  WHERE p.order_id=v_order.id
+    AND p.status IN ('approved','settled');
+
+  v_remaining := CASE
+    WHEN v_order.order_status='cancelled' THEN 0
+    ELSE greatest(0,v_order.final_amount-v_paid_total)
+  END;
+
+  SELECT coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'method',p.method,
+        'amount',p.amount,
+        'status',p.status,
+        'review_note',p.review_note
+      )
+      ORDER BY p.created_at,p.id
+    ),
+    '[]'::jsonb
+  )
+  INTO v_parts
+  FROM public.order_payment_parts AS p
+  WHERE p.order_id=v_order.id;
+
+  v_can_submit :=
+    v_order.order_status<>'cancelled'
+    AND v_remaining>0
+    AND NOT EXISTS (
+      SELECT 1
+      FROM public.order_payment_parts AS p
+      WHERE p.order_id=v_order.id
+        AND p.status IN ('pending','submitted','due')
+    );
+
+  RETURN jsonb_build_object(
+    'order_id',v_order.id,
+    'order_status',v_order.order_status,
+    'payment_status',v_order.payment_status,
+    'final_amount',v_order.final_amount,
+    'paid_amount',v_paid_total,
+    'remaining_amount',v_remaining,
+    'can_submit_more',v_can_submit,
+    'parts',v_parts
+  );
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.submit_guest_transfer_receipt_v1(
   p_tracking_token uuid,
   p_phone text,
@@ -1286,6 +1367,7 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.create_guest_payment_parts_v2(uuid,text,uuid,jsonb) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.get_guest_payment_balance_v1(uuid,text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.submit_guest_transfer_receipt_v1(uuid,text,uuid,uuid,text,text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.review_order_payment_part_v1(uuid,text,text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.mark_order_cheque_status_v1(uuid,text,text) FROM PUBLIC, anon;
@@ -1294,6 +1376,7 @@ REVOKE ALL ON FUNCTION public.record_store_credit_repayment_v1(uuid,numeric,uuid
 REVOKE ALL ON FUNCTION public.get_store_credit_balances_v1(uuid) FROM PUBLIC, anon;
 
 GRANT EXECUTE ON FUNCTION public.create_guest_payment_parts_v2(uuid,text,uuid,jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_guest_payment_balance_v1(uuid,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_guest_transfer_receipt_v1(uuid,text,uuid,uuid,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.review_order_payment_part_v1(uuid,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.mark_order_cheque_status_v1(uuid,text,text) TO authenticated;
