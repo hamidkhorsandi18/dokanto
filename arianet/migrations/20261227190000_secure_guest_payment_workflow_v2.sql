@@ -51,6 +51,20 @@ CREATE TABLE IF NOT EXISTS public.store_credit_reservations (
 ALTER TABLE public.store_credit_reservations ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.store_credit_reservations FROM PUBLIC, anon, authenticated;
 
+CREATE TABLE IF NOT EXISTS public.store_credit_repayment_allocations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  repayment_ledger_id uuid NOT NULL REFERENCES public.store_credit_ledger(id) ON DELETE RESTRICT,
+  charge_ledger_id uuid NOT NULL REFERENCES public.store_credit_ledger(id) ON DELETE RESTRICT,
+  account_id uuid NOT NULL REFERENCES public.store_credit_accounts(id) ON DELETE RESTRICT,
+  order_id uuid NOT NULL REFERENCES public.orders(id) ON DELETE RESTRICT,
+  amount numeric(14,0) NOT NULL CHECK (amount > 0 AND amount = trunc(amount)),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT store_credit_repayment_allocations_unique UNIQUE (repayment_ledger_id, charge_ledger_id)
+);
+
+ALTER TABLE public.store_credit_repayment_allocations ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.store_credit_repayment_allocations FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.normalize_iran_phone(p_phone text)
 RETURNS text
 LANGUAGE sql
@@ -945,6 +959,10 @@ DECLARE
   v_owner uuid;
   v_balance numeric;
   v_existing record;
+  v_repayment_ledger_id uuid;
+  v_remaining numeric;
+  v_alloc numeric;
+  v_charge record;
   v_note text := nullif(trim(coalesce(p_note,'')), '');
 BEGIN
   IF v_user IS NULL OR p_account_id IS NULL OR p_request_id IS NULL
@@ -995,7 +1013,48 @@ BEGIN
   VALUES (
     v_account.id, v_account.store_id, 'repayment', p_amount, 'credit',
     p_request_id, v_user, v_note
-  );
+  )
+  RETURNING id INTO v_repayment_ledger_id;
+
+  v_remaining := p_amount;
+  FOR v_charge IN
+    SELECT
+      l.id,
+      l.order_id,
+      l.amount,
+      l.amount - coalesce((
+        SELECT sum(a.amount)
+        FROM public.store_credit_repayment_allocations AS a
+        WHERE a.charge_ledger_id=l.id
+      ),0) AS outstanding
+    FROM public.store_credit_ledger AS l
+    WHERE l.account_id=v_account.id
+      AND l.entry_type='charge'
+      AND NOT EXISTS (
+        SELECT 1 FROM public.store_credit_ledger AS reversal
+        WHERE reversal.reference_entry_id=l.id
+          AND reversal.entry_type='reversal'
+          AND reversal.direction='credit'
+      )
+    ORDER BY l.created_at,l.id
+    FOR UPDATE
+  LOOP
+    EXIT WHEN v_remaining<=0;
+    IF v_charge.outstanding>0 THEN
+      v_alloc := least(v_remaining,v_charge.outstanding);
+      INSERT INTO public.store_credit_repayment_allocations(
+        repayment_ledger_id,charge_ledger_id,account_id,order_id,amount
+      )
+      VALUES (
+        v_repayment_ledger_id,v_charge.id,v_account.id,v_charge.order_id,v_alloc
+      );
+      v_remaining := v_remaining-v_alloc;
+    END IF;
+  END LOOP;
+
+  IF v_remaining>0 THEN
+    RAISE EXCEPTION 'تخصیص بازپرداخت به بدهی‌های مشتری ناموفق بود';
+  END IF;
 
   RETURN jsonb_build_object('success',true,'balance',v_balance-p_amount);
 END;
@@ -1034,6 +1093,7 @@ BEGIN
     WHERE order_id=NEW.id
       AND status IN ('pending','submitted','due');
 
+    -- Reverse every credit charge for the cancelled order.
     INSERT INTO public.store_credit_ledger(
       account_id, store_id, order_id, payment_part_id,
       entry_type, amount, direction, idempotency_key,
@@ -1043,11 +1103,11 @@ BEGIN
       l.account_id, l.store_id, l.order_id, l.payment_part_id,
       'reversal', l.amount, 'credit',
       (
-        substr(pg_catalog.md5('cancel:'||l.id::text),1,8)||'-'||
-        substr(pg_catalog.md5('cancel:'||l.id::text),9,4)||'-'||
-        substr(pg_catalog.md5('cancel:'||l.id::text),13,4)||'-'||
-        substr(pg_catalog.md5('cancel:'||l.id::text),17,4)||'-'||
-        substr(pg_catalog.md5('cancel:'||l.id::text),21,12)
+        substr(pg_catalog.md5('cancel-charge:'||l.id::text),1,8)||'-'||
+        substr(pg_catalog.md5('cancel-charge:'||l.id::text),9,4)||'-'||
+        substr(pg_catalog.md5('cancel-charge:'||l.id::text),13,4)||'-'||
+        substr(pg_catalog.md5('cancel-charge:'||l.id::text),17,4)||'-'||
+        substr(pg_catalog.md5('cancel-charge:'||l.id::text),21,12)
       )::uuid,
       l.id, null, 'برگشت بدهی اعتبار به دلیل لغو سفارش'
     FROM public.store_credit_ledger AS l
@@ -1057,6 +1117,38 @@ BEGIN
         SELECT 1 FROM public.store_credit_ledger AS reversal
         WHERE reversal.reference_entry_id=l.id
           AND reversal.entry_type='reversal'
+          AND reversal.direction='credit'
+      );
+
+    -- Reverse repayments allocated to this order as well, so cancellation
+    -- does not leave an artificial customer credit or debt behind.
+    INSERT INTO public.store_credit_ledger(
+      account_id, store_id, order_id,
+      entry_type, amount, direction, idempotency_key,
+      reference_entry_id, created_by, note
+    )
+    SELECT
+      a.account_id, rep.store_id, NEW.id,
+      'reversal', sum(a.amount), 'debit',
+      (
+        substr(pg_catalog.md5('cancel-repayment:'||rep.id::text||':'||NEW.id::text),1,8)||'-'||
+        substr(pg_catalog.md5('cancel-repayment:'||rep.id::text||':'||NEW.id::text),9,4)||'-'||
+        substr(pg_catalog.md5('cancel-repayment:'||rep.id::text||':'||NEW.id::text),13,4)||'-'||
+        substr(pg_catalog.md5('cancel-repayment:'||rep.id::text||':'||NEW.id::text),17,4)||'-'||
+        substr(pg_catalog.md5('cancel-repayment:'||rep.id::text||':'||NEW.id::text),21,12)
+      )::uuid,
+      rep.id, null, 'برگشت بازپرداخت مرتبط با سفارش لغوشده'
+    FROM public.store_credit_repayment_allocations AS a
+    JOIN public.store_credit_ledger AS rep ON rep.id=a.repayment_ledger_id
+    WHERE a.order_id=NEW.id
+    GROUP BY a.account_id,rep.store_id,rep.id
+    HAVING sum(a.amount)>0
+      AND NOT EXISTS (
+        SELECT 1 FROM public.store_credit_ledger AS reversal
+        WHERE reversal.reference_entry_id=rep.id
+          AND reversal.order_id=NEW.id
+          AND reversal.entry_type='reversal'
+          AND reversal.direction='debit'
       );
 
     UPDATE public.order_payment_parts
