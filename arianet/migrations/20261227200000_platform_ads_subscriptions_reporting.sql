@@ -30,6 +30,58 @@ CREATE INDEX IF NOT EXISTS platform_ads_active_period_idx
 CREATE INDEX IF NOT EXISTS platform_ad_stores_store_idx
   ON public.platform_ad_stores (store_id, ad_id);
 
+CREATE TABLE IF NOT EXISTS public.platform_ad_events (
+  event_id uuid PRIMARY KEY,
+  ad_id uuid NOT NULL REFERENCES public.platform_ads(id) ON DELETE CASCADE,
+  store_id uuid NOT NULL REFERENCES public.stores(id) ON DELETE CASCADE,
+  event_type text NOT NULL CHECK (event_type IN ('impression','click')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS platform_ad_events_ad_type_idx
+  ON public.platform_ad_events (ad_id, event_type, created_at DESC);
+
+ALTER TABLE public.platform_ad_events ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.platform_ad_events FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.record_public_ad_event(
+  p_ad_id uuid,
+  p_store_id uuid,
+  p_event_type text,
+  p_event_id uuid
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+BEGIN
+  IF p_ad_id IS NULL OR p_store_id IS NULL OR p_event_id IS NULL
+     OR p_event_type NOT IN ('impression','click') THEN
+    RETURN false;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.platform_ads AS a
+    JOIN public.platform_ad_stores AS x ON x.ad_id = a.id
+    JOIN public.stores AS s ON s.id = x.store_id AND s.is_active IS TRUE
+    JOIN public.store_public_features AS f
+      ON f.store_id = s.id AND f.ads_enabled IS TRUE
+    WHERE a.id = p_ad_id AND s.id = p_store_id
+      AND a.is_active IS TRUE AND a.starts_at <= now() AND a.ends_at > now()
+  ) THEN
+    RETURN false;
+  END IF;
+  INSERT INTO public.platform_ad_events (event_id, ad_id, store_id, event_type)
+  VALUES (p_event_id, p_ad_id, p_store_id, p_event_type)
+  ON CONFLICT (event_id) DO NOTHING;
+  RETURN FOUND;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.record_public_ad_event(uuid,uuid,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.record_public_ad_event(uuid,uuid,text,uuid) TO anon, authenticated;
+
 ALTER TABLE public.platform_ads ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.platform_ad_stores ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.platform_ads FROM PUBLIC, anon, authenticated;
@@ -85,7 +137,7 @@ CREATE OR REPLACE FUNCTION public.management_list_ads()
 RETURNS TABLE (
   id uuid, title text, body text, image_url text,
   starts_at timestamptz, ends_at timestamptz, is_active boolean,
-  store_ids uuid[], created_at timestamptz
+  store_ids uuid[], impressions bigint, clicks bigint, created_at timestamptz
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -98,6 +150,8 @@ BEGIN
   RETURN QUERY
   SELECT a.id, a.title, a.body, a.image_url, a.starts_at, a.ends_at, a.is_active,
          coalesce(array_agg(x.store_id) FILTER (WHERE x.store_id IS NOT NULL), '{}'::uuid[]),
+         (SELECT count(*) FROM public.platform_ad_events e WHERE e.ad_id = a.id AND e.event_type = 'impression'),
+         (SELECT count(*) FROM public.platform_ad_events e WHERE e.ad_id = a.id AND e.event_type = 'click'),
          a.created_at
   FROM public.platform_ads AS a
   LEFT JOIN public.platform_ad_stores AS x ON x.ad_id = a.id
