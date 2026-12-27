@@ -28,6 +28,10 @@ BEGIN
   IF p_order_request_id IS NULL OR p_payment_request_id IS NULL THEN
     RAISE EXCEPTION 'شناسه درخواست سفارش و پرداخت الزامی است';
   END IF;
+  -- Fail before order creation if the secure payment RPC prerequisite is absent.
+  IF to_regprocedure('public.create_guest_payment_parts_v2(uuid,text,uuid,jsonb)') IS NULL THEN
+    RAISE EXCEPTION 'تابع امن ثبت اجزای پرداخت نسخه ۲ هنوز در پایگاه داده نصب نشده است؛ سفارش ایجاد نشد';
+  END IF;
   IF v_method NOT IN ('delivery', 'store_pickup') THEN
     RAISE EXCEPTION 'روش دریافت سفارش معتبر نیست';
   END IF;
