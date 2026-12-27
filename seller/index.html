@@ -8,6 +8,7 @@
 <style>
 :root{--navy:#101d32;--navy2:#1b304d;--gold:#d8aa4b;--bg:#f4f6fa;--white:#fff;--text:#263449;--muted:#788394;--line:#e6eaf0;--green:#21845b;--red:#bd4848}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif;line-height:1.8}button,input,textarea,select{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--navy);color:#fff}button.gold{background:var(--gold);color:#172238}button.light{background:#edf1f6;color:var(--navy)}button.danger{background:#fff0f0;color:var(--red)}button:disabled{opacity:.5;cursor:not-allowed}input,textarea,select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:#fff;color:var(--text);margin:4px 0 12px}label{font-size:13px;font-weight:bold}.hidden{display:none!important}.top{background:var(--navy);color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:5}.brand{font-weight:900;color:var(--gold);font-size:21px}.wrap{max-width:1100px;margin:22px auto;padding:0 14px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 7px 24px #101d3209}.login{max-width:430px;margin:8vh auto}.login h1{margin-top:0;color:var(--navy)}.muted{color:var(--muted);font-size:13px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.stat{background:#f7f8fb;border-radius:12px;padding:14px}.stat b{font-size:22px;display:block;color:var(--navy)}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}.tabs button.active{background:var(--gold);color:#172238}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.item{border:1px solid var(--line);border-radius:12px;padding:13px;margin:9px 0}.item h3{margin:0 0 4px;font-size:16px}.item-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.badge{font-size:12px;background:#eef2f7;color:#34445b;border-radius:20px;padding:3px 9px}.badge.green{background:#e8f6ef;color:var(--green)}.badge.red{background:#fff0f0;color:var(--red)}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.notice{padding:10px 12px;border-radius:10px;background:#fff7e7;color:#76541b;margin:10px 0;font-size:13px}.msg{padding:10px;border-radius:9px;margin:10px 0;font-size:13px}.err{background:#fff0f0;color:var(--red)}.ok{background:#e8f6ef;color:var(--green)}footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
+@media print{body *{visibility:hidden!important}#storeSharePanel,#storeSharePanel *{visibility:visible!important}#storeSharePanel{position:absolute;inset:0;border:0;box-shadow:none}}
 @media(max-width:650px){.grid{grid-template-columns:1fr 1fr}.wrap{margin:14px auto}.panel{padding:14px}.formgrid{grid-template-columns:1fr}.top{padding:11px 13px}.brand{font-size:18px}}
 </style>
 </head>
@@ -28,6 +29,16 @@
 <div class="row"><div><h2 style="margin:0">داشبورد فروشنده</h2><div class="muted" id="userLabel"></div></div><button class="light" onclick="loadAll()">به‌روزرسانی</button></div>
 <label for="storeSelect">انتخاب فروشگاه</label><select id="storeSelect" onchange="selectStore()"></select>
 <div id="storeInfo" class="muted"></div>
+<div id="storeSharePanel" class="item hidden">
+  <b>لینک و QR فروشگاه</b>
+  <p class="muted">این لینک را برای مشتری بفرستید؛ مشتری بدون نصب برنامه وارد فروشگاه می‌شود.</p>
+  <input id="storePublicLink" readonly>
+  <div class="row">
+    <button type="button" class="light" onclick="copyStoreLink()">کپی لینک</button>
+    <button type="button" class="gold" onclick="window.print()">چاپ QR</button>
+  </div>
+  <img id="storeQr" alt="کد QR فروشگاه" style="display:block;width:190px;height:190px;object-fit:contain;margin:14px auto">
+</div>
 <section id="storeSetupPanel" class="item hidden">
   <h3>ساخت فروشگاه جدید</h3>
   <p class="muted">اطلاعات فروشگاه را وارد کنید. مشتریان با لینک اختصاصی فروشگاه می‌توانند بدون ثبت‌نام خرید کنند.</p>
@@ -118,7 +129,24 @@ async function loadStores(){
   await loadAll();
 }
 async function selectStore(){storeId=$("storeSelect").value;await loadAll()}
-async function loadAll(){if(!storeId)return;try{const [p,o]=await Promise.all([request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),request("/rest/v1/orders?select=id,customer_name,customer_phone,final_amount,payment_status,order_status,fulfillment_method,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100")]);products=p||[];orders=o||[];const st=stores.find(x=>x.id===storeId);$("storeInfo").textContent=(st?.description||"")+" · "+(st?.accepts_store_pickup?"تحویل حضوری فعال":"تحویل حضوری غیرفعال");$("showStockToggle").checked=st?.show_stock!==false;$("optCash").checked=st?.accepts_cash===true;$("optCredit").checked=st?.accepts_credit===true;$("optCheque").checked=st?.accepts_cheque===true;$("optPickup").checked=st?.accepts_store_pickup===true;$("productCount").textContent=products.length;$("orderCount").textContent=orders.length;$("pendingCount").textContent=orders.filter(x=>x.order_status==="pending").length;renderProducts();renderOrders()}catch(e){$("productsList").textContent=e.message;$("ordersList").textContent=e.message}}
+async function loadAll(){if(!storeId)return;try{const [p,o]=await Promise.all([request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),request("/rest/v1/orders?select=id,customer_name,customer_phone,final_amount,payment_status,order_status,fulfillment_method,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100")]);products=p||[];orders=o||[];const st=stores.find(x=>x.id===storeId);updateStoreShareLink();$("storeInfo").textContent=(st?.description||"")+" · "+(st?.accepts_store_pickup?"تحویل حضوری فعال":"تحویل حضوری غیرفعال");$("showStockToggle").checked=st?.show_stock!==false;$("optCash").checked=st?.accepts_cash===true;$("optCredit").checked=st?.accepts_credit===true;$("optCheque").checked=st?.accepts_cheque===true;$("optPickup").checked=st?.accepts_store_pickup===true;$("productCount").textContent=products.length;$("orderCount").textContent=orders.length;$("pendingCount").textContent=orders.filter(x=>x.order_status==="pending").length;renderProducts();renderOrders()}catch(e){$("productsList").textContent=e.message;$("ordersList").textContent=e.message}}
+function updateStoreShareLink(){
+  if(!storeId)return;
+  const url=new URL("/",location.origin);
+  url.searchParams.set("store_id",storeId);
+  const value=url.toString();
+  $("storePublicLink").value=value;
+  $("storeQr").src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&data="+encodeURIComponent(value);
+  $("storeSharePanel").classList.remove("hidden");
+}
+async function copyStoreLink(){
+  const field=$("storePublicLink");
+  try{
+    if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(field.value);return;}
+  }catch(e){}
+  field.focus();field.select();field.setSelectionRange(0,field.value.length);
+  try{document.execCommand("copy")}catch(e){}
+}
 function money(v){return Number(v||0).toLocaleString("fa-IR")+" تومان"}
 function renderProducts(){
   $("productsList").innerHTML=products.length?products.map(p=>`
