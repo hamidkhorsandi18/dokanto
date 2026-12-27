@@ -530,6 +530,8 @@ BEGIN
     RAISE EXCEPTION 'سفارش با این کد رهگیری و شماره موبایل پیدا نشد';
   END IF;
 
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_order.id::text, 0));
+
   SELECT c.id, c.order_id, c.message
   INTO v_existing
   FROM public.store_complaints AS c
@@ -557,8 +559,23 @@ BEGIN
   VALUES
     (v_order.store_id, v_order.id, v_order.customer_name,
      public.normalize_iran_phone(v_order.customer_phone), trim(p_message), p_request_id)
+  ON CONFLICT (request_id) DO NOTHING
   RETURNING id INTO v_id;
-  RETURN v_id;
+
+  IF FOUND THEN
+    RETURN v_id;
+  END IF;
+
+  SELECT c.id, c.order_id, c.message
+  INTO v_existing
+  FROM public.store_complaints AS c
+  WHERE c.request_id = p_request_id;
+
+  IF NOT FOUND OR v_existing.order_id IS DISTINCT FROM v_order.id
+     OR v_existing.message IS DISTINCT FROM trim(p_message) THEN
+    RAISE EXCEPTION 'شناسه درخواست قبلاً برای اطلاعات دیگری استفاده شده است';
+  END IF;
+  RETURN v_existing.id;
 END;
 $function$;
 
