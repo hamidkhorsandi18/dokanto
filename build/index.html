@@ -305,6 +305,21 @@ header{
 .add-button:hover{background:var(--navy);color:#fff}
 .add-button:disabled{background:#aaa;cursor:not-allowed}
 
+
+.marketplace-panel{background:#fff;border:1px solid var(--border);border-radius:18px;padding:20px;margin:18px 0;box-shadow:var(--shadow)}
+.marketplace-panel h2{color:var(--navy);font-size:18px;margin-bottom:5px}
+.marketplace-panel .marketplace-note{color:var(--muted);font-size:12px;margin-bottom:14px}
+.marketplace-search{width:100%;border:1px solid var(--border);border-radius:11px;padding:12px;font:inherit;margin:5px 0 12px}
+.marketplace-categories{display:flex;gap:8px;overflow-x:auto;padding:3px 0 12px}
+.marketplace-category{white-space:nowrap;border:1px solid var(--border);border-radius:22px;background:#fff;padding:7px 13px;font-size:11px;color:var(--text)}
+.marketplace-category.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+.marketplace-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:11px}
+.marketplace-store{display:flex;align-items:center;gap:11px;border:1px solid var(--border);border-radius:13px;padding:11px;background:#fff;cursor:pointer;text-align:right}
+.marketplace-store img{width:54px;height:54px;border-radius:11px;object-fit:cover;background:#f2f4f7}
+.marketplace-store strong{display:block;color:var(--navy);font-size:13px}
+.marketplace-store small{display:block;color:var(--muted);font-size:10px}
+@media(max-width:600px){.marketplace-panel{padding:14px}.marketplace-grid{grid-template-columns:1fr 1fr;gap:8px}.marketplace-store{display:block;padding:9px}.marketplace-store img{width:100%;height:88px;margin-bottom:5px}}
+
 .store-ads{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:13px;margin:0 0 18px}
 .store-ad{background:#fff;border:1px solid var(--border);border-radius:15px;overflow:hidden;box-shadow:var(--shadow)}
 .store-ad img{display:block;width:100%;max-height:190px;object-fit:cover;background:#f3f5f8}
@@ -612,6 +627,14 @@ footer strong{color:var(--gold-light)}
   </section>
 
   <section id="storeAds" class="store-ads" aria-label="تبلیغات فروشگاه" hidden></section>
+  <section id="marketplacePanel" class="marketplace-panel" hidden>
+    <h2>سایر فروشگاه‌های دکانتو</h2>
+    <p class="marketplace-note">فروشگاه‌های دیگر را بر اساس صنف پیدا کنید.</p>
+    <input id="marketplaceSearch" class="marketplace-search" type="search" placeholder="جست‌وجوی نام فروشگاه یا صنف">
+    <div id="marketplaceCategories" class="marketplace-categories"></div>
+    <div id="marketplaceStores" class="marketplace-grid"></div>
+  </section>
+
 
   <section id="trackingPanel" class="panel" hidden>
     <h2>پیگیری سفارش</h2>
@@ -1112,6 +1135,64 @@ async function loadStoreAds(){
   }
 }
 
+
+const MARKETPLACE_CATEGORY_LABELS={"beauty":"آرایشی و بهداشتی","grocery":"سوپرمارکت و مواد غذایی","clothing":"پوشاک","mobile":"موبایل و لوازم جانبی","home":"خانه و آشپزخانه","digital":"لوازم دیجیتال","books":"کتاب و لوازم‌التحریر","health":"سلامت و تجهیزات پزشکی","food":"رستوران و غذا","services":"خدمات","other":"سایر صنف‌ها"};
+let marketplaceStores=[];
+let marketplaceCategory="all";
+async function loadMarketplaceStores(){
+  const panel=el("marketplacePanel");
+  panel.hidden=true;
+  try{
+    const response=await fetch(API+"/rest/v1/rpc/get_public_marketplace_stores",{
+      method:"POST",
+      headers:{"apikey":API_KEY,"Authorization":"Bearer "+API_KEY,"Content-Type":"application/json"},
+      body:JSON.stringify({p_exclude_store_id:storeId})
+    });
+    const rows=await readResponse(response);
+    marketplaceStores=Array.isArray(rows)?rows:[];
+    if(!marketplaceStores.length)return;
+    const categories=[...new Set(marketplaceStores.map(s=>s.business_category||"other"))];
+    el("marketplaceCategories").innerHTML=
+      '<button type="button" class="marketplace-category active" data-category="all">همه صنف‌ها</button>'+
+      categories.map(key=>'<button type="button" class="marketplace-category" data-category="'+esc(key)+'">'+esc(MARKETPLACE_CATEGORY_LABELS[key]||"سایر صنف‌ها")+'</button>').join("");
+    el("marketplaceCategories").querySelectorAll("[data-category]").forEach(button=>{
+      button.addEventListener("click",()=>{
+        marketplaceCategory=button.dataset.category;
+        el("marketplaceCategories").querySelectorAll("[data-category]").forEach(x=>x.classList.toggle("active",x===button));
+        renderMarketplaceStores();
+      });
+    });
+    el("marketplaceSearch").value="";
+    el("marketplaceSearch").oninput=renderMarketplaceStores;
+    marketplaceCategory="all";
+    renderMarketplaceStores();
+    panel.hidden=false;
+  }catch(error){
+    marketplaceStores=[];
+    panel.hidden=true;
+    console.debug("Marketplace directory unavailable:",error.message);
+  }
+}
+function renderMarketplaceStores(){
+  const q=(el("marketplaceSearch").value||"").trim().toLocaleLowerCase("fa");
+  const items=marketplaceStores.filter(s=>{
+    const category=s.business_category||"other";
+    const text=(String(s.name||"")+" "+(MARKETPLACE_CATEGORY_LABELS[category]||"")).toLocaleLowerCase("fa");
+    return (marketplaceCategory==="all"||category===marketplaceCategory)&&(!q||text.includes(q));
+  });
+  el("marketplaceStores").innerHTML=items.length?items.map(s=>{
+    const image=String(s.logo_url||"").trim();
+    const safeImage=/^https?:\/\//i.test(image);
+    const img=safeImage?'<img loading="lazy" src="'+esc(image)+'" alt="">':'<div style="width:54px;height:54px;border-radius:11px;background:#fff0e5;display:grid;place-items:center;color:#ff791f;font-weight:bold">D</div>';
+    return '<button type="button" class="marketplace-store" data-marketplace-store="'+esc(s.id)+'">'+img+'<span><strong>'+esc(s.name||"فروشگاه دکانتو")+'</strong><small>'+esc(MARKETPLACE_CATEGORY_LABELS[s.business_category||"other"]||"سایر صنف‌ها")+'</small></span></button>';
+  }).join(""):'<div class="message">فروشگاهی در این صنف پیدا نشد.</div>';
+  el("marketplaceStores").querySelectorAll("[data-marketplace-store]").forEach(button=>button.addEventListener("click",()=>{
+    const target=new URL("/",location.href);
+    target.searchParams.set("store_id",button.dataset.marketplaceStore);
+    location.href=target.toString();
+  }));
+}
+
 async function loadStore(){
   try{
     const url=API+
@@ -1169,6 +1250,7 @@ async function loadStore(){
     updateFulfillmentUI();
     renderStoreContactActions();
     await loadStoreAds();
+    await loadMarketplaceStores();
 
     await ensureGuestCart();
     await loadProducts();
