@@ -1782,6 +1782,7 @@ async function refreshPaymentBalance(){
       el("paymentForm").hidden=true;
       el("paymentMessage").innerHTML='<p class="success">مبلغ سفارش کامل پرداخت یا تأیید شده است.</p>';
     }else if(lastOrderCanSubmitMore){
+      paymentSubmitting=false;
       el("paymentForm").hidden=false;
       el("submitPaymentButton").disabled=false;
       el("submitPaymentButton").textContent="ثبت اجزای پرداخت";
@@ -2012,6 +2013,8 @@ async function submitPaymentParts(event){
       lastOrderPaymentParts=Array.isArray(summary?.parts)?summary.parts:[];
       renderPaymentHistory();
     }catch(summaryError){}
+    const retryState=savedPaymentRequest(window.lastTrackingToken,parts);
+    if(!lastOrderCanSubmitMore&&!retryState?.created)el("paymentForm").hidden=true;
     el("paymentMessage").innerHTML='<p class="error">ثبت پرداخت کامل نشد: '+esc(error.message)+'</p>';
     paymentSubmitting=false;button.disabled=false;button.textContent="تلاش دوباره برای ثبت پرداخت";
   }
