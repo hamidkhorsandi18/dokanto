@@ -33,6 +33,16 @@ BEGIN
     RAISE EXCEPTION 'اطلاعات رزرو معتبر نیست';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.guest_carts AS gc
+    WHERE gc.id = p_cart_id
+      AND gc.user_id = v_user_id
+      AND gc.store_id = p_store_id
+  ) THEN
+    RAISE EXCEPTION 'این سبد خرید متعلق به نشست شما نیست';
+  END IF;
+
   PERFORM pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended('cart:' || p_cart_id::text, 0)
   );
@@ -159,6 +169,16 @@ BEGIN
 
   IF p_cart_id IS NULL THEN
     RAISE EXCEPTION 'شناسه سبد خرید معتبر نیست';
+  END IF;
+
+  IF p_store_id IS NULL OR NOT EXISTS (
+    SELECT 1
+    FROM public.guest_carts AS gc
+    WHERE gc.id = p_cart_id
+      AND gc.user_id = auth.uid()
+      AND gc.store_id = p_store_id
+  ) THEN
+    RAISE EXCEPTION 'این سبد خرید متعلق به نشست شما نیست';
   END IF;
 
   -- Serialize the whole guest cart before taking any row locks.
