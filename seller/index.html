@@ -98,10 +98,18 @@
 <nav class="tabs">
 <button class="active" data-tab="products" onclick="showTab('products')">کالاها</button>
 <button data-tab="orders" onclick="showTab('orders')">سفارش‌ها</button>
+<button data-tab="payments" onclick="showTab('payments')">پرداخت‌ها و اعتبار</button>
 <button data-tab="add" onclick="showTab('add')">افزودن کالا</button>
 </nav>
 <section id="productsTab" class="panel"><div class="row"><h2>مدیریت کالاها</h2><button class="gold" onclick="showTab('add')">＋ کالای جدید</button></div><div id="productsList" class="muted">در حال دریافت کالاها…</div></section>
 <section id="ordersTab" class="panel hidden"><h2>سفارش‌های فروشگاه</h2><input id="orderSearch" placeholder="جست‌وجو با نام، موبایل یا کد سفارش"><div id="ordersList" class="muted">در حال دریافت سفارش‌ها…</div></section>
+<section id="paymentsTab" class="panel hidden">
+  <h2>پرداخت‌ها و دفتر اعتبار</h2>
+  <div class="notice">این بخش فعلاً برای مشاهده وضعیت اجزای پرداخت و حساب‌های اعتباری است. تأیید یا رد مالی تا تکمیل و آزمایش توابع امن سرور فعال نمی‌شود.</div>
+  <h3>اجزای پرداخت سفارش‌ها</h3><div id="paymentPartsList" class="muted">در حال دریافت…</div>
+  <h3>چک‌های صیادی</h3><div id="chequesList" class="muted">در حال دریافت…</div>
+  <h3>حساب‌های اعتباری مشتریان</h3><div id="creditAccountsList" class="muted">در حال دریافت…</div>
+</section>
 <section id="addTab" class="panel hidden"><h2>افزودن کالای جدید</h2><form id="productForm">
 <div class="formgrid"><div><label>نام کالا</label><input id="pName" required maxlength="120"></div><div><label>قیمت (تومان)</label><input id="pPrice" type="number" min="1" required></div><div><label>موجودی</label><input id="pStock" type="number" min="0" value="0" required></div><div><label>درصد تخفیف (اختیاری)</label><input id="pDiscount" type="number" min="0" max="100" value="0"></div></div>
 <label>توضیحات</label><textarea id="pDescription" rows="3"></textarea>
@@ -117,7 +125,7 @@
 <script>
 const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 const KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
-let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],editingProductId=null;
+let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],creditLedger=[],editingProductId=null;
 const $=id=>document.getElementById(id);
 function headers(extra={}){return {apikey:KEY,Authorization:"Bearer "+(session?.access_token||KEY),"Content-Type":"application/json",...extra}}
 async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{...headers(),...(options.headers||{})}});const t=await r.text();let data;try{data=t?JSON.parse(t):null}catch{data=t}if(!r.ok)throw new Error(data?.message||data?.msg||data?.hint||("خطای سرور: "+r.status));return data}
@@ -149,7 +157,41 @@ async function loadStores(){
   await loadAll();
 }
 async function selectStore(){storeId=$("storeSelect").value;await loadAll()}
-async function loadAll(){if(!storeId)return;try{const [p,o]=await Promise.all([request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),request("/rest/v1/orders?select=id,customer_name,customer_phone,total_amount,discount_amount,final_amount,payment_status,order_status,fulfillment_method,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100")]);products=p||[];orders=o||[];orderItems=orders.length?await request("/rest/v1/order_items?select=order_id,product_name,quantity,unit_price,total_price&order_id=in.("+orders.map(x=>x.id).join(",")+")"):[];const st=stores.find(x=>x.id===storeId);$("editStoreName").value=st?.name||"";$("editStoreDescription").value=st?.description||"";$("editStorePhone").value=st?.phone||"";$("editStoreAddress").value=st?.address||"";updateStoreShareLink();$("storeInfo").textContent=(st?.description||"")+" · "+(st?.accepts_store_pickup?"تحویل حضوری فعال":"تحویل حضوری غیرفعال");$("showStockToggle").checked=st?.show_stock!==false;$("optCash").checked=st?.accepts_cash===true;$("optCredit").checked=st?.accepts_credit===true;$("optCheque").checked=st?.accepts_cheque===true;$("optPickup").checked=st?.accepts_store_pickup===true;$("productCount").textContent=products.length;$("orderCount").textContent=orders.length;$("pendingCount").textContent=orders.filter(x=>x.order_status==="pending").length;renderProducts();renderOrders()}catch(e){$("productsList").textContent=e.message;$("ordersList").textContent=e.message}}
+async function loadAll(){
+  if(!storeId)return;
+  try{
+    const [p,o,parts,accounts,ledger]=await Promise.all([
+      request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),
+      request("/rest/v1/orders?select=id,customer_name,customer_phone,total_amount,discount_amount,final_amount,payment_status,order_status,fulfillment_method,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100"),
+      request("/rest/v1/order_payment_parts?select=id,order_id,store_id,method,amount,status,created_at,review_note&store_id=eq."+storeId+"&order=created_at.desc"),
+      request("/rest/v1/store_credit_accounts?select=id,customer_name,customer_phone,credit_limit,is_active,updated_at&store_id=eq."+storeId+"&order=updated_at.desc"),
+      request("/rest/v1/store_credit_ledger?select=account_id,entry_type,amount,direction,due_date,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=500")
+    ]);
+    products=p||[];orders=o||[];paymentParts=parts||[];creditAccounts=accounts||[];creditLedger=ledger||[];
+    const orderIds=orders.map(x=>x.id);
+    const partIds=paymentParts.map(x=>x.id);
+    const [items,receipts,chequeRows]=await Promise.all([
+      orderIds.length?request("/rest/v1/order_items?select=order_id,product_name,quantity,unit_price,total_price&order_id=in.("+orderIds.join(",")+")"):Promise.resolve([]),
+      partIds.length?request("/rest/v1/order_payment_receipts?select=order_id,amount,status,submitted_at,payment_part_id,review_note&payment_part_id=in.("+partIds.join(",")+")"):Promise.resolve([]),
+      partIds.length?request("/rest/v1/order_cheques?select=payment_part_id,sayad_id,due_date,issuer_name,status,review_note&payment_part_id=in.("+partIds.join(",")+")"):Promise.resolve([])
+    ]);
+    orderItems=items||[];paymentReceipts=receipts||[];cheques=chequeRows||[];
+    const st=stores.find(x=>x.id===storeId);
+    $("editStoreName").value=st?.name||"";$("editStoreDescription").value=st?.description||"";
+    $("editStorePhone").value=st?.phone||"";$("editStoreAddress").value=st?.address||"";
+    updateStoreShareLink();
+    $("storeInfo").textContent=(st?.description||"")+" · "+(st?.accepts_store_pickup?"تحویل حضوری فعال":"تحویل حضوری غیرفعال");
+    $("showStockToggle").checked=st?.show_stock!==false;
+    $("optCash").checked=st?.accepts_cash===true;$("optCredit").checked=st?.accepts_credit===true;
+    $("optCheque").checked=st?.accepts_cheque===true;$("optPickup").checked=st?.accepts_store_pickup===true;
+    $("productCount").textContent=products.length;$("orderCount").textContent=orders.length;
+    $("pendingCount").textContent=orders.filter(x=>x.order_status==="pending").length;
+    renderProducts();renderOrders();renderPayments();
+  }catch(e){
+    $("productsList").textContent=e.message;$("ordersList").textContent=e.message;
+    $("paymentPartsList").textContent=e.message;
+  }
+}
 function updateStoreShareLink(){
   if(!storeId)return;
   const url=new URL("/",location.origin);
