@@ -85,6 +85,11 @@
         </form>
         <div id="subscriptionMsg"></div><div id="subscriptionsList"></div>
       </section>
+      <section class="panel">
+        <h2>رسیدگی به شکایت مشتریان</h2>
+        <p class="muted">شکایت فقط پس از تأیید کد رهگیری سفارش و شماره موبایل مشتری ثبت می‌شود.</p>
+        <div id="complaintsList" class="muted">در حال دریافت شکایت‌ها…</div>
+      </section>
     </section>
   </section>
 </main>
@@ -130,10 +135,11 @@ function localDate(value){if(!value)return "";const d=new Date(value);const p=n=
 async function loadPlatformModules(){
   const notice=$("platformModuleNotice"),modules=$("platformModules");
   try{
-    const [overview,ads,subscriptions]=await Promise.all([
+    const [overview,ads,subscriptions,complaints]=await Promise.all([
       request("/rest/v1/rpc/management_get_overview",{method:"POST",body:"{}"}),
       request("/rest/v1/rpc/management_list_ads",{method:"POST",body:"{}"}),
-      request("/rest/v1/rpc/management_list_subscriptions",{method:"POST",body:"{}"})
+      request("/rest/v1/rpc/management_list_subscriptions",{method:"POST",body:"{}"}),
+      request("/rest/v1/rpc/management_list_complaints",{method:"POST",body:"{}"})
     ]);
     $("overviewProducts").textContent=faNum(overview.products_total);
     $("overviewOrders").textContent=faNum(overview.orders_total);
@@ -141,7 +147,7 @@ async function loadPlatformModules(){
     $("overviewRevenue").textContent=faNum(overview.paid_revenue);
     $("overviewSubscriptions").textContent=faNum(overview.subscriptions_active);
     $("overviewExpired").textContent=faNum(overview.subscriptions_expired);
-    renderAdStoreChoices();renderSubscriptionStores();renderAds(Array.isArray(ads)?ads:[]);renderSubscriptions(Array.isArray(subscriptions)?subscriptions:[]);
+    renderAdStoreChoices();renderSubscriptionStores();renderAds(Array.isArray(ads)?ads:[]);renderSubscriptions(Array.isArray(subscriptions)?subscriptions:[]);renderComplaints(Array.isArray(complaints)?complaints:[]);
     notice.classList.add("hidden");modules.classList.remove("hidden");
   }catch(error){
     modules.classList.add("hidden");notice.classList.remove("hidden");
@@ -203,6 +209,21 @@ async function saveAd(e){
 }
 function renderSubscriptions(items){
   $("subscriptionsList").innerHTML=items.length?items.map(x=>'<article class="store"><div class="row"><strong>'+esc(x.store_name||x.store_id)+'</strong><span class="badge '+(x.status==="active"?"green":x.status==="expired"?"red":"")+'">'+esc(({pending:"در انتظار",active:"فعال",expired:"منقضی",cancelled:"لغوشده"})[x.status]||x.status)+'</span></div><div class="muted">'+(x.plan_code==="annual_plus"?"سالانه پیشرفته":"سالانه پایه")+' · '+faNum(x.amount)+' تومان</div><div class="muted">شروع: '+esc(localDate(x.starts_at))+' · پایان: '+esc(localDate(x.ends_at))+'</div><div class="muted">'+esc(x.notes||"")+'</div></article>').join(""):"اشتراکی ثبت نشده است.";
+}
+
+function renderComplaints(items){
+  const labels={open:"جدید",in_review:"در حال بررسی",resolved:"حل‌شده",rejected:"ردشده"};
+  $("complaintsList").innerHTML=items.length?items.map(c=>'<article class="store" data-complaint-id="'+esc(c.id)+'"><div class="row"><strong>'+esc(c.store_name||c.store_id)+'</strong><span class="badge '+(c.status==="resolved"?"green":c.status==="rejected"?"red":"")+'">'+esc(labels[c.status]||c.status)+'</span></div><div class="muted">مشتری: '+esc(c.customer_name)+' · '+esc(c.customer_phone)+' · سفارش: '+esc(String(c.order_id).slice(0,8))+'</div><p style="white-space:pre-wrap;margin:9px 0">'+esc(c.message)+'</p><label>وضعیت رسیدگی</label><select class="complaint-status"><option value="open" '+(c.status==="open"?"selected":"")+'>جدید</option><option value="in_review" '+(c.status==="in_review"?"selected":"")+'>در حال بررسی</option><option value="resolved" '+(c.status==="resolved"?"selected":"")+'>حل‌شده</option><option value="rejected" '+(c.status==="rejected"?"selected":"")+'>ردشده</option></select><label>یادداشت مدیر</label><input class="complaint-note" maxlength="1000" value="'+esc(c.admin_note||"")+'"><button type="button" class="light save-complaint">ذخیره وضعیت</button><div class="complaint-msg"></div></article>').join(""):"شکایتی ثبت نشده است.";
+  $("complaintsList").querySelectorAll(".store").forEach(card=>card.querySelector(".save-complaint").addEventListener("click",()=>saveComplaint(card,card.dataset.complaintId)));
+}
+async function saveComplaint(card,id){
+  const button=card.querySelector(".save-complaint");button.disabled=true;
+  try{
+    await request("/rest/v1/rpc/management_set_complaint_status",{method:"POST",body:JSON.stringify({p_complaint_id:id,p_status:card.querySelector(".complaint-status").value,p_admin_note:card.querySelector(".complaint-note").value.trim()||null})});
+    card.querySelector(".complaint-msg").innerHTML='<div class="msg ok">وضعیت شکایت ذخیره شد.</div>';
+    await loadPlatformModules();
+  }catch(error){card.querySelector(".complaint-msg").innerHTML='<div class="msg err">'+esc(error.message)+'</div>'}
+  finally{button.disabled=false}
 }
 async function saveSubscription(e){
   e.preventDefault();const button=$("subscriptionForm").querySelector('button[type="submit"]');button.disabled=true;
