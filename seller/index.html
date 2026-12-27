@@ -71,7 +71,22 @@ async function loadStores(){stores=await request("/rest/v1/stores?select=id,name
 async function selectStore(){storeId=$("storeSelect").value;await loadAll()}
 async function loadAll(){if(!storeId)return;try{const [p,o]=await Promise.all([request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),request("/rest/v1/orders?select=id,customer_name,customer_phone,final_amount,payment_status,order_status,fulfillment_method,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100")]);products=p||[];orders=o||[];const st=stores.find(x=>x.id===storeId);$("storeInfo").textContent=(st?.description||"")+" · "+(st?.accepts_store_pickup?"تحویل حضوری فعال":"تحویل حضوری غیرفعال");$("showStockToggle").checked=st?.show_stock!==false;$("productCount").textContent=products.length;$("orderCount").textContent=orders.length;$("pendingCount").textContent=orders.filter(x=>x.order_status==="pending").length;renderProducts();renderOrders()}catch(e){$("productsList").textContent=e.message;$("ordersList").textContent=e.message}}
 function money(v){return Number(v||0).toLocaleString("fa-IR")+" تومان"}
-function renderProducts(){$("productsList").innerHTML=products.length?products.map(p=>'<article class="item"><div class="row"><h3>'+escapeHtml(p.name)+'</h3><span class="badge '+(p.is_active?"green":"red")+'">'+(p.is_active?"فعال":"غیرفعال")+'</span></div><div>'+money(p.price)+' · موجودی: '+Number(p.stock).toLocaleString("fa-IR")+'</div><div class="muted">'+escapeHtml(p.description||"بدون توضیحات")+'</div><div class="item-actions"><button class="light" onclick="toggleProduct(\''+p.id+'\','+(!p.is_active)+')">'+(p.is_active?"غیرفعال‌کردن":"فعال‌کردن")+'</button></div></article>').join(""):'هنوز کالایی ثبت نشده است.'}
+function renderProducts(){
+  $("productsList").innerHTML=products.length?products.map(p=>
+    '<article class="item">'+
+    '<div class="row" style="align-items:flex-start">'+
+      '<div style="display:flex;gap:12px;align-items:center;min-width:0">'+
+        (p.image_url?'<img src="'+escapeHtml(p.image_url)+'" alt="" loading="lazy" style="width:68px;height:68px;object-fit:cover;border-radius:10px">':'')+
+        '<div><h3>'+escapeHtml(p.name)+'</h3>'+
+        '<span class="badge '+(p.is_active?"green":"red")+'">'+(p.is_active?"فعال":"غیرفعال")+'</span></div>'+
+      '</div>'+
+    '</div>'+
+    '<div>'+money(p.price)+' · موجودی: '+Number(p.stock).toLocaleString("fa-IR")+'</div>'+
+    '<div class="muted">'+escapeHtml(p.description||"بدون توضیحات")+'</div>'+
+    '<div class="item-actions"><button class="light" onclick="toggleProduct(\\''+p.id+'\\','+(!p.is_active)+')">'+(p.is_active?"غیرفعال‌کردن":"فعال‌کردن")+'</button></div>'+
+    '</article>'
+  ).join(""):'هنوز کالایی ثبت نشده است.';
+}
 const statusFa={pending:"در انتظار بررسی",confirmed:"تأیید شده",processing:"در حال آماده‌سازی",ready_for_pickup:"آماده تحویل حضوری",shipped:"ارسال شده",delivered:"تحویل شده",cancelled:"لغو شده"};
 const paymentFa={pending:"پرداخت نشده",submitted:"رسید ارسال شده؛ در انتظار بررسی",paid:"پرداخت تأیید شده",rejected:"پرداخت رد شده"};
 function paymentLabel(value){const key=String(value??"").trim().toLowerCase();if(key==="pending")return "پرداخت نشده";if(key==="submitted")return "رسید ارسال شده؛ در انتظار بررسی";if(key==="paid")return "پرداخت تأیید شده";if(key==="rejected")return "پرداخت رد شده";return "وضعیت پرداخت نامشخص";}
