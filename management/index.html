@@ -247,7 +247,7 @@ function renderDiscountCodes(items){
 }
 function editDiscountCode(d){
   if(!d)return;
-  $("discountId").value=d.id;$("discountStore").value=d.store_id;$("discountCode").value=d.code||"";
+  $("discountId").value=d.id;$("discountStore").value=d.store_id;$("discountStore").disabled=true;$("discountCode").value=d.code||"";
   $("discountType").value=d.discount_type;$("discountValue").value=d.discount_value;
   $("discountMin").value=d.min_order_amount;$("discountMax").value=d.max_discount_amount??"";
   $("discountLimit").value=d.usage_limit??"";$("discountStarts").value=localDate(d.starts_at);
@@ -255,7 +255,7 @@ function editDiscountCode(d){
   $("discountForm").scrollIntoView({behavior:"smooth",block:"start"});
 }
 function resetDiscountForm(){
-  $("discountForm").reset();$("discountId").value="";$("discountMin").value="0";$("discountActive").checked=true;
+  $("discountForm").reset();$("discountId").value="";$("discountStore").disabled=false;$("discountMin").value="0";$("discountActive").checked=true;
 }
 async function saveDiscountCode(e){
   e.preventDefault();const button=$("discountForm").querySelector('button[type="submit"]');button.disabled=true;
