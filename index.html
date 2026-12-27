@@ -654,6 +654,19 @@ footer strong{color:var(--gold-light)}
     <h2>سبد خرید شما</h2>
     <div id="cartItems" class="message">سبد خرید خالی است.</div>
     <div class="cart-total">جمع کل: <span id="cartTotal">۰</span> تومان</div>
+      <div id="checkoutPaymentOptions" class="item" style="margin:12px 0">
+        <label style="display:block;font-weight:bold;margin-bottom:8px">روش پرداخت (انتخاب حداقل یک روش الزامی است)</label>
+        <label id="checkoutTransferWrap" style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal">
+          <input id="checkoutPayTransfer" type="checkbox" style="width:auto"> کارت‌به‌کارت و ارسال رسید
+        </label>
+        <label id="checkoutChequeWrap" style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal">
+          <input id="checkoutPayCheque" type="checkbox" style="width:auto"> چک صیادی
+        </label>
+        <label id="checkoutCreditWrap" style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal">
+          <input id="checkoutPayCredit" type="checkbox" style="width:auto"> اعتبار فروشگاه
+        </label>
+        <p id="checkoutPaymentMessage" class="muted" style="font-size:12px;margin-top:8px"></p>
+      </div>
     <button class="btn gold" onclick="showCheckout()">ادامه و ثبت سفارش</button>
   </section>
 
@@ -679,19 +692,6 @@ footer strong{color:var(--gold-light)}
       </div>
       <label>کد تخفیف (اختیاری)</label>
       <input id="discountCode" maxlength="80">
-      <div id="checkoutPaymentOptions" class="item" style="margin:12px 0">
-        <label style="display:block;font-weight:bold;margin-bottom:8px">روش پرداخت (انتخاب حداقل یک روش الزامی است)</label>
-        <label id="checkoutTransferWrap" style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal">
-          <input id="checkoutPayTransfer" type="checkbox" style="width:auto"> کارت‌به‌کارت و ارسال رسید
-        </label>
-        <label id="checkoutChequeWrap" style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal">
-          <input id="checkoutPayCheque" type="checkbox" style="width:auto"> چک صیادی
-        </label>
-        <label id="checkoutCreditWrap" style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal">
-          <input id="checkoutPayCredit" type="checkbox" style="width:auto"> اعتبار فروشگاه
-        </label>
-        <p id="checkoutPaymentMessage" class="muted" style="font-size:12px;margin-top:8px"></p>
-      </div>
       <button class="btn gold" id="submitOrder" type="submit">ثبت نهایی سفارش</button>
       <div id="checkoutMessage"></div>
     </form>
@@ -1558,6 +1558,12 @@ function toggleTracking(){
 function showCheckout(){
   if(!countCart()){
     alert("سبد خرید خالی است.");
+    return;
+  }
+
+  if(!getSelectedCheckoutPaymentMethods().length){
+    el("checkoutPaymentMessage").textContent="برای ادامه، ابتدا حداقل یک روش پرداخت را انتخاب کنید.";
+    el("checkoutPaymentOptions").scrollIntoView({behavior:"smooth",block:"center"});
     return;
   }
 
