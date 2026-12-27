@@ -1501,6 +1501,8 @@ document.querySelectorAll('input[name="fulfillmentMethod"]').forEach(input=>{
 
 /* ثبت سفارش */
 
+el("paymentForm").addEventListener("submit",submitPaymentParts);
+["payTransferToggle","payChequeToggle","payCreditToggle"].forEach(id=>el(id).addEventListener("change",updatePaymentMethodFields));
 el("checkoutForm").addEventListener("submit",async function(e){
   e.preventDefault();
 
@@ -1615,6 +1617,17 @@ el("checkoutForm").addEventListener("submit",async function(e){
     }
 
     window.lastTrackingToken=token;
+    lastOrderPhone=customerPhone;
+    try{
+      const orderStatusResult=await rpc("get_guest_order_status_v2",{p_tracking_token:token});
+      const orderStatusRow=Array.isArray(orderStatusResult)?orderStatusResult[0]:orderStatusResult;
+      lastOrderFinalAmount=Number(orderStatusRow?.final_amount||0);
+      renderPaymentForm();
+    }catch(paymentInfoError){
+      lastOrderFinalAmount=0;
+      el("paymentPanel").hidden=true;
+      console.error("Payment form initialization failed:",paymentInfoError);
+    }
     clearOrderRequest();
 
     el("orderResult").hidden=false;
@@ -1701,6 +1714,155 @@ async function copyTracking(){
   }
 }
 
+function renderPaymentForm(){
+  const total=Math.round(lastOrderFinalAmount);
+  if(!Number.isSafeInteger(total)||total<=0){el("paymentPanel").hidden=true;return;}
+  el("paymentTotal").textContent="مبلغ نهایی سفارش: "+price(total)+" تومان";
+  el("transferOption").hidden=storeSettings.accepts_cash!==true;
+  el("chequeOption").hidden=storeSettings.accepts_cheque!==true;
+  el("creditOption").hidden=storeSettings.accepts_credit!==true;
+  const available=storeSettings.accepts_cash===true||storeSettings.accepts_cheque===true||storeSettings.accepts_credit===true;
+  el("paymentForm").hidden=!available;
+  if(!available){
+    el("paymentMessage").innerHTML='<p class="message">روش پرداختی برای این فروشگاه فعال نشده است. برای هماهنگی با فروشنده تماس بگیرید.</p>';
+  }else{
+    el("paymentMessage").textContent="";
+  }
+  el("paymentPanel").hidden=false;
+}
+function updatePaymentMethodFields(){
+  el("transferFields").hidden=!el("payTransferToggle").checked;
+  el("chequeFields").hidden=!el("payChequeToggle").checked;
+  el("creditFields").hidden=!el("payCreditToggle").checked;
+}
+function paymentRequestId(token,parts){
+  const key="dokanto_payment_request_"+token;
+  const payload=JSON.stringify(parts);
+  try{
+    const saved=JSON.parse(localStorage.getItem(key)||"null");
+    if(saved&&saved.payload===payload&&saved.id)return saved.id;
+  }catch(e){}
+  const id=crypto.randomUUID();
+  try{localStorage.setItem(key,JSON.stringify({payload,id}))}catch(e){}
+  return id;
+}
+function receiptRequestId(partId,file){
+  const key="dokanto_receipt_request_"+partId;
+  const fingerprint=[file.name,file.size,file.lastModified,file.type].join("|");
+  try{
+    const saved=JSON.parse(localStorage.getItem(key)||"null");
+    if(saved&&saved.fingerprint===fingerprint&&saved.id)return saved.id;
+  }catch(e){}
+  const id=crypto.randomUUID();
+  try{localStorage.setItem(key,JSON.stringify({fingerprint,id}))}catch(e){}
+  return id;
+}
+async function uploadTransferReceipt(token,phone,partId,file){
+  if(!file)throw new Error("تصویر رسید کارت‌به‌کارت را انتخاب کنید.");
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("فرمت رسید باید JPG، PNG یا WEBP باشد.");
+  if(file.size<1||file.size>5*1024*1024)throw new Error("حجم رسید باید حداکثر ۵ مگابایت باشد.");
+  await ensureGuestSession();
+  const requestId=receiptRequestId(partId,file);
+  const signed=await readResponse(await fetch(API+"/functions/v1/create-private-receipt-upload",{
+    method:"POST",
+    headers:headers(),
+    body:JSON.stringify({
+      tracking_token:token,
+      phone:phone,
+      payment_part_id:partId,
+      request_id:requestId,
+      content_type:file.type,
+      file_size:file.size
+    })
+  }));
+  if(!signed?.upload_url||!signed?.path)throw new Error("مجوز امن بارگذاری رسید دریافت نشد.");
+  const upload=await fetch(signed.upload_url,{
+    method:"PUT",
+    headers:{"Content-Type":file.type},
+    body:file
+  });
+  if(!upload.ok)throw new Error("بارگذاری رسید در فضای خصوصی ناموفق بود: "+upload.status);
+  const saved=await rpc("submit_guest_transfer_receipt_v1",{
+    p_tracking_token:token,
+    p_phone:phone,
+    p_payment_part_id:partId,
+    p_request_id:requestId,
+    p_content_type:file.type,
+    p_receipt_path:signed.path
+  });
+  return saved;
+}
+async function submitPaymentParts(event){
+  event.preventDefault();
+  if(paymentSubmitting)return;
+  if(!window.lastTrackingToken||!lastOrderPhone||!lastOrderFinalAmount){
+    el("paymentMessage").innerHTML='<p class="error">اطلاعات سفارش برای ثبت پرداخت در دسترس نیست.</p>';
+    return;
+  }
+  const parts=[];
+  const amount=(id)=>Number(el(id).value);
+  if(el("payTransferToggle").checked){
+    parts.push({method:"transfer",amount:amount("payTransferAmount")});
+  }
+  if(el("payChequeToggle").checked){
+    parts.push({
+      method:"cheque",
+      amount:amount("payChequeAmount"),
+      sayad_id:el("payChequeSayad").value.trim(),
+      due_date:el("payChequeDue").value,
+      issuer_name:el("payChequeIssuer").value.trim()||null
+    });
+  }
+  if(el("payCreditToggle").checked){
+    parts.push({method:"store_credit",amount:amount("payCreditAmount")});
+  }
+  if(!parts.length){
+    el("paymentMessage").innerHTML='<p class="error">حداقل یک روش پرداخت را انتخاب کنید.</p>';
+    return;
+  }
+  if(parts.some(p=>!Number.isSafeInteger(p.amount)||p.amount<=0)){
+    el("paymentMessage").innerHTML='<p class="error">مبلغ هر روش باید عدد صحیح و بیشتر از صفر باشد.</p>';
+    return;
+  }
+  if(parts.reduce((sum,p)=>sum+p.amount,0)!==Math.round(lastOrderFinalAmount)){
+    el("paymentMessage").innerHTML='<p class="error">مجموع اجزای پرداخت باید دقیقاً برابر مبلغ نهایی سفارش ('+price(lastOrderFinalAmount)+' تومان) باشد.</p>';
+    return;
+  }
+  const transferFile=el("payTransferReceipt").files?.[0];
+  if(el("payTransferToggle").checked&&!transferFile){
+    el("paymentMessage").innerHTML='<p class="error">برای کارت‌به‌کارت، تصویر رسید را انتخاب کنید.</p>';
+    return;
+  }
+  if(el("payChequeToggle").checked&&(!el("payChequeSayad").value.trim()||!el("payChequeDue").value)){
+    el("paymentMessage").innerHTML='<p class="error">شناسه صیادی و تاریخ سررسید چک را وارد کنید.</p>';
+    return;
+  }
+
+  const button=el("submitPaymentButton");
+  paymentSubmitting=true;button.disabled=true;button.textContent="در حال ثبت پرداخت…";
+  el("paymentMessage").textContent="";
+  try{
+    const requestId=paymentRequestId(window.lastTrackingToken,parts);
+    const result=await rpc("create_guest_payment_parts_v2",{
+      p_tracking_token:window.lastTrackingToken,
+      p_phone:lastOrderPhone,
+      p_request_id:requestId,
+      p_parts:parts
+    });
+    const createdParts=Array.isArray(result?.parts)?result.parts:[];
+    if(!createdParts.length)throw new Error("سرور اجزای پرداخت را برنگرداند.");
+    const transferPart=createdParts.find(p=>p.method==="transfer");
+    if(transferPart){
+      await uploadTransferReceipt(window.lastTrackingToken,lastOrderPhone,transferPart.payment_part_id,transferFile);
+    }
+    el("paymentMessage").innerHTML='<p class="success">اجزای پرداخت ثبت شد. وضعیت آن‌ها را می‌توانید با کد رهگیری سفارش پیگیری کنید؛ رسید کارت‌به‌کارت در انتظار بررسی فروشنده است.</p>';
+    button.textContent="پرداخت ثبت شد";
+    button.disabled=true;
+  }catch(error){
+    el("paymentMessage").innerHTML='<p class="error">ثبت پرداخت کامل نشد: '+esc(error.message)+'</p>';
+    paymentSubmitting=false;button.disabled=false;button.textContent="تلاش دوباره برای ثبت پرداخت";
+  }
+}
 /* پیگیری سفارش */
 
 function formatIranDateTime(value){
