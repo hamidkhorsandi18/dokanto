@@ -679,6 +679,19 @@ footer strong{color:var(--gold-light)}
       </div>
       <label>کد تخفیف (اختیاری)</label>
       <input id="discountCode" maxlength="80">
+      <div id="checkoutPaymentOptions" class="item" style="margin:12px 0">
+        <label style="display:block;font-weight:bold;margin-bottom:8px">روش پرداخت (انتخاب حداقل یک روش الزامی است)</label>
+        <label id="checkoutTransferWrap" style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal">
+          <input id="checkoutPayTransfer" type="checkbox" style="width:auto"> کارت‌به‌کارت و ارسال رسید
+        </label>
+        <label id="checkoutChequeWrap" style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal">
+          <input id="checkoutPayCheque" type="checkbox" style="width:auto"> چک صیادی
+        </label>
+        <label id="checkoutCreditWrap" style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal">
+          <input id="checkoutPayCredit" type="checkbox" style="width:auto"> اعتبار فروشگاه
+        </label>
+        <p id="checkoutPaymentMessage" class="muted" style="font-size:12px;margin-top:8px"></p>
+      </div>
       <button class="btn gold" id="submitOrder" type="submit">ثبت نهایی سفارش</button>
       <div id="checkoutMessage"></div>
     </form>
@@ -777,6 +790,7 @@ let cartId=null;
 let cartBusy={};
 let submitting=false;
 let paymentSubmitting=false;
+let selectedOrderPaymentMethods=[];
 let lastOrderFinalAmount=0;
 let lastOrderRemainingAmount=0;
 let lastOrderCanSubmitMore=true;
@@ -1181,6 +1195,7 @@ async function loadStore(){
         showStock=storeSettings.show_stock!==false;
       }catch(legacyError){storeSettings={};showStock=true;}
     }
+    renderCheckoutPaymentOptions();
     el("pickupOptionLabel").hidden=storeSettings.accepts_store_pickup!==true;
     if(storeSettings.accepts_store_pickup!==true){
       const delivery=el("fulfillmentOptions").querySelector('input[value="delivery"]');
@@ -1576,6 +1591,31 @@ function renderStoreContactActions(){
   if(showWhatsapp)whatsappButton.href="https://wa.me/"+phone;
   el("storeContactActions").hidden=!(showPhone||showWhatsapp);
 }
+function renderCheckoutPaymentOptions(){
+  const methods=[
+    ["transfer","checkoutTransferWrap","accepts_cash"],
+    ["cheque","checkoutChequeWrap","accepts_cheque"],
+    ["store_credit","checkoutCreditWrap","accepts_credit"]
+  ];
+  let available=0;
+  methods.forEach(([,wrap,setting])=>{
+    const enabled=storeSettings[setting]===true;
+    el(wrap).hidden=!enabled;
+    if(enabled)available++;
+  });
+  const host=el("checkoutPaymentMessage");
+  host.textContent=available
+    ? "پیش از ثبت سفارش، یک یا چند روش پرداخت را انتخاب کنید. جزئیات و مبلغ هر روش در مرحله بعد تکمیل می‌شود."
+    : "فروشگاه هنوز هیچ روش پرداختی را فعال نکرده است؛ در حال حاضر امکان ثبت سفارش وجود ندارد.";
+  el("checkoutPaymentOptions").dataset.available=String(available);
+}
+function getSelectedCheckoutPaymentMethods(){
+  const methods=[];
+  if(el("checkoutPayTransfer").checked)methods.push("transfer");
+  if(el("checkoutPayCheque").checked)methods.push("cheque");
+  if(el("checkoutPayCredit").checked)methods.push("store_credit");
+  return methods.sort();
+}
 function updateFulfillmentUI(){
   const selected=document.querySelector('input[name="fulfillmentMethod"]:checked');
   const pickup=selected?.value==="store_pickup";
@@ -1603,6 +1643,21 @@ el("checkoutForm").addEventListener("submit",async function(e){
 
   if(!countCart()){
     alert("سبد خرید خالی است.");
+    return;
+  }
+
+  selectedOrderPaymentMethods=getSelectedCheckoutPaymentMethods();
+  if(!selectedOrderPaymentMethods.length){
+    el("checkoutPaymentMessage").textContent="برای ثبت سفارش، ابتدا حداقل یک روش پرداخت را انتخاب کنید.";
+    el("checkoutPayTransfer").focus();
+    return;
+  }
+  if(selectedOrderPaymentMethods.some(method=>
+    (method==="transfer"&&storeSettings.accepts_cash!==true)||
+    (method==="cheque"&&storeSettings.accepts_cheque!==true)||
+    (method==="store_credit"&&storeSettings.accepts_credit!==true)
+  )){
+    el("checkoutPaymentMessage").textContent="یکی از روش‌های انتخاب‌شده دیگر توسط فروشگاه فعال نیست. صفحه را تازه‌سازی و دوباره انتخاب کنید.";
     return;
   }
 
@@ -1664,6 +1719,7 @@ el("checkoutForm").addEventListener("submit",async function(e){
       shipping_address:shippingAddress,
       fulfillment_method:fulfillmentMethod,
       discount_code:discountCode,
+      payment_methods:selectedOrderPaymentMethods,
       items:items.map(item=>({
         product_id:item.product_id,
         quantity:item.quantity
@@ -1745,6 +1801,10 @@ el("checkoutForm").addEventListener("submit",async function(e){
         lastOrderCanSubmitMore=true;
       }
       renderPaymentForm();
+      el("payTransferToggle").checked=selectedOrderPaymentMethods.includes("transfer");
+      el("payChequeToggle").checked=selectedOrderPaymentMethods.includes("cheque");
+      el("payCreditToggle").checked=selectedOrderPaymentMethods.includes("store_credit");
+      updatePaymentMethodFields();
     }catch(paymentInfoError){
       lastOrderFinalAmount=0;
       el("paymentPanel").hidden=true;
@@ -1768,6 +1828,8 @@ el("checkoutForm").addEventListener("submit",async function(e){
     updateCart();
 
     el("checkoutForm").reset();
+    selectedOrderPaymentMethods=[];
+    renderCheckoutPaymentOptions();
 
     el("cartPanel").hidden=true;
     el("checkoutPanel").hidden=true;
