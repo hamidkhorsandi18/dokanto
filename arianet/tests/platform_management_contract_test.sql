@@ -15,13 +15,16 @@ DECLARE
     'management_get_overview()',
     'seller_get_store_subscription_v1(uuid)',
     'seller_get_finance_capabilities_v1(uuid)',
-    'seller_get_sales_report_v1(uuid,integer)'
+    'seller_get_sales_report_v1(uuid,integer)',
+    'management_list_complaints()',
+    'management_set_complaint_status(uuid,text,text)'
   ];
 BEGIN
   IF to_regclass('public.platform_ads') IS NULL
      OR to_regclass('public.platform_ad_stores') IS NULL
      OR to_regclass('public.store_subscriptions') IS NULL
      OR to_regclass('public.platform_ad_events') IS NULL
+     OR to_regclass('public.store_complaints') IS NULL
      OR to_regclass('public.public_store_ads') IS NULL THEN
     RAISE EXCEPTION 'Platform management tables or public ad view are missing';
   END IF;
@@ -42,6 +45,10 @@ BEGIN
     SELECT c.relrowsecurity
     FROM pg_class c
     WHERE c.oid = 'public.platform_ad_events'::regclass
+  ) OR NOT (
+    SELECT c.relrowsecurity
+    FROM pg_class c
+    WHERE c.oid = 'public.store_complaints'::regclass
   ) THEN
     RAISE EXCEPTION 'RLS must be enabled on all private platform tables';
   END IF;
@@ -53,13 +60,26 @@ BEGIN
      OR has_table_privilege('anon','public.store_subscriptions','SELECT')
      OR has_table_privilege('authenticated','public.store_subscriptions','SELECT')
      OR has_table_privilege('anon','public.platform_ad_events','SELECT')
-     OR has_table_privilege('authenticated','public.platform_ad_events','SELECT') THEN
+     OR has_table_privilege('authenticated','public.platform_ad_events','SELECT')
+     OR has_table_privilege('anon','public.store_complaints','SELECT')
+     OR has_table_privilege('authenticated','public.store_complaints','SELECT') THEN
     RAISE EXCEPTION 'Private platform tables must not be directly readable';
   END IF;
 
   IF NOT has_table_privilege('anon','public.public_store_ads','SELECT')
      OR NOT has_table_privilege('authenticated','public.public_store_ads','SELECT') THEN
     RAISE EXCEPTION 'The storefront ad view must be readable by public roles';
+  END IF;
+
+  IF to_regprocedure('public.submit_guest_order_complaint_v1(uuid,text,text,uuid)') IS NULL THEN
+    RAISE EXCEPTION 'Guest complaint submission function is missing';
+  END IF;
+  IF NOT (
+    SELECT p.prosecdef
+    FROM pg_proc p
+    WHERE p.oid = to_regprocedure('public.submit_guest_order_complaint_v1(uuid,text,text,uuid)')
+  ) OR NOT has_function_privilege('anon','public.submit_guest_order_complaint_v1(uuid,text,text,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'Guest complaint RPC must be SECURITY DEFINER and callable by guests';
   END IF;
 
   IF to_regprocedure('public.record_public_ad_event(uuid,uuid,text,uuid)') IS NULL THEN
