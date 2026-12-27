@@ -652,6 +652,7 @@ footer strong{color:var(--gold-light)}
     <section id="paymentPanel" class="panel" hidden style="margin-top:16px">
       <h3>ثبت روش‌های پرداخت</h3>
       <p id="paymentTotal" class="muted"></p>
+      <button id="refreshPaymentBalanceButton" type="button" class="btn">به‌روزرسانی وضعیت و مبلغ باقی‌مانده</button>
       <p class="muted">می‌توانید مبلغ سفارش را بین چند روش تقسیم کنید؛ مجموع مبالغ باید دقیقاً برابر مبلغ نهایی باشد.</p>
       <form id="paymentForm">
         <div id="transferOption" class="item" hidden>
@@ -738,6 +739,8 @@ let cartBusy={};
 let submitting=false;
 let paymentSubmitting=false;
 let lastOrderFinalAmount=0;
+let lastOrderRemainingAmount=0;
+let lastOrderCanSubmitMore=true;
 let lastOrderPhone="";
 let trackingBusy=false;
 let activeFilter="all";
@@ -1502,6 +1505,7 @@ document.querySelectorAll('input[name="fulfillmentMethod"]').forEach(input=>{
 /* ثبت سفارش */
 
 el("paymentForm").addEventListener("submit",submitPaymentParts);
+el("refreshPaymentBalanceButton").addEventListener("click",refreshPaymentBalance);
 ["payTransferToggle","payChequeToggle","payCreditToggle"].forEach(id=>el(id).addEventListener("change",updatePaymentMethodFields));
 el("checkoutForm").addEventListener("submit",async function(e){
   e.preventDefault();
@@ -1644,6 +1648,17 @@ el("checkoutForm").addEventListener("submit",async function(e){
       const orderStatusResult=await rpc("get_guest_order_status_v2",{p_tracking_token:token});
       const orderStatusRow=Array.isArray(orderStatusResult)?orderStatusResult[0]:orderStatusResult;
       lastOrderFinalAmount=Number(orderStatusRow?.final_amount||0);
+      lastOrderRemainingAmount=lastOrderFinalAmount;
+      try{
+        const balance=await rpc("get_guest_payment_balance_v1",{
+          p_tracking_token:token,p_phone:lastOrderPhone
+        });
+        lastOrderRemainingAmount=Number(balance?.remaining_amount??lastOrderFinalAmount);
+        lastOrderCanSubmitMore=balance?.can_submit_more!==false;
+      }catch(balanceError){
+        lastOrderRemainingAmount=lastOrderFinalAmount;
+        lastOrderCanSubmitMore=true;
+      }
       renderPaymentForm();
     }catch(paymentInfoError){
       lastOrderFinalAmount=0;
@@ -1736,10 +1751,47 @@ async function copyTracking(){
   }
 }
 
+async function refreshPaymentBalance(){
+  const button=el("refreshPaymentBalanceButton");
+  button.disabled=true;button.textContent="در حال بررسی…";
+  try{
+    await rpc("expire_guest_credit_reservations_v1",{});
+    const balance=await rpc("get_guest_payment_balance_v1",{
+      p_tracking_token:window.lastTrackingToken,
+      p_phone:lastOrderPhone
+    });
+    lastOrderRemainingAmount=Number(balance?.remaining_amount||0);
+    lastOrderCanSubmitMore=balance?.can_submit_more===true;
+    el("paymentTotal").textContent="مبلغ باقی‌مانده برای پرداخت: "+price(lastOrderRemainingAmount)+" تومان";
+    if(lastOrderRemainingAmount<=0){
+      el("paymentForm").hidden=true;
+      el("paymentMessage").innerHTML='<p class="success">مبلغ سفارش کامل پرداخت یا تأیید شده است.</p>';
+    }else if(lastOrderCanSubmitMore){
+      el("paymentForm").hidden=false;
+      el("submitPaymentButton").disabled=false;
+      el("submitPaymentButton").textContent="ثبت اجزای پرداخت";
+      el("paymentMessage").innerHTML='<p class="message">اکنون می‌توانید اجزای مبلغ باقی‌مانده را ثبت کنید.</p>';
+    }else{
+      el("paymentForm").hidden=true;
+      el("submitPaymentButton").disabled=true;
+      el("paymentMessage").innerHTML='<p class="message">یک جزء پرداخت هنوز در انتظار بررسی فروشنده یا وصول چک است.</p>';
+    }
+  }catch(error){
+    el("paymentMessage").innerHTML='<p class="error">به‌روزرسانی وضعیت پرداخت ناموفق بود: '+esc(error.message)+'</p>';
+  }finally{
+    button.disabled=false;button.textContent="به‌روزرسانی وضعیت و مبلغ باقی‌مانده";
+  }
+}
 function renderPaymentForm(){
-  const total=Math.round(lastOrderFinalAmount);
+  const total=Math.round(Number.isFinite(lastOrderRemainingAmount)?lastOrderRemainingAmount:lastOrderFinalAmount);
   if(!Number.isSafeInteger(total)||total<=0){el("paymentPanel").hidden=true;return;}
-  el("paymentTotal").textContent="مبلغ نهایی سفارش: "+price(total)+" تومان";
+  el("paymentTotal").textContent="مبلغ باقی‌مانده برای پرداخت: "+price(total)+" تومان";
+  if(!lastOrderCanSubmitMore){
+    el("paymentForm").hidden=true;
+    el("paymentMessage").innerHTML='<p class="message">یک جزء پرداخت قبلی در انتظار بررسی فروشنده یا وصول چک است. پس از تعیین وضعیت آن، امکان ثبت مبلغ باقی‌مانده فراهم می‌شود.</p>';
+    el("paymentPanel").hidden=false;
+    return;
+  }
   el("transferOption").hidden=storeSettings.accepts_cash!==true;
   el("chequeOption").hidden=storeSettings.accepts_cheque!==true;
   el("creditOption").hidden=storeSettings.accepts_credit!==true;
@@ -1762,16 +1814,31 @@ function updatePaymentMethodFields(){
   el("chequeFields").hidden=!el("payChequeToggle").checked;
   el("creditFields").hidden=!el("payCreditToggle").checked;
 }
-function paymentRequestId(token,parts){
+function savedPaymentRequest(token,parts){
   const key="dokanto_payment_request_"+token;
   const payload=JSON.stringify(parts);
   try{
     const saved=JSON.parse(localStorage.getItem(key)||"null");
-    if(saved&&saved.payload===payload&&saved.id)return saved.id;
+    if(saved&&saved.payload===payload&&saved.id)return saved;
   }catch(e){}
+  return null;
+}
+function paymentRequestId(token,parts){
+  const saved=savedPaymentRequest(token,parts);
+  if(saved)return saved.id;
   const id=crypto.randomUUID();
-  try{localStorage.setItem(key,JSON.stringify({payload,id}))}catch(e){}
+  try{localStorage.setItem("dokanto_payment_request_"+token,JSON.stringify({payload:JSON.stringify(parts),id,created:false}))}catch(e){}
   return id;
+}
+function markPaymentRequestCreated(token,parts){
+  const saved=savedPaymentRequest(token,parts);
+  if(saved){
+    saved.created=true;
+    try{localStorage.setItem("dokanto_payment_request_"+token,JSON.stringify(saved))}catch(e){}
+  }
+}
+function clearPaymentRequest(token){
+  try{localStorage.removeItem("dokanto_payment_request_"+token)}catch(e){}
 }
 function receiptRequestId(partId,file){
   const key="dokanto_receipt_request_"+partId;
@@ -1828,9 +1895,7 @@ async function submitPaymentParts(event){
   }
   const parts=[];
   const amount=(id)=>Number(el(id).value);
-  if(el("payTransferToggle").checked){
-    parts.push({method:"transfer",amount:amount("payTransferAmount")});
-  }
+  if(el("payTransferToggle").checked)parts.push({method:"transfer",amount:amount("payTransferAmount")});
   if(el("payChequeToggle").checked){
     parts.push({
       method:"cheque",
@@ -1840,19 +1905,13 @@ async function submitPaymentParts(event){
       issuer_name:el("payChequeIssuer").value.trim()||null
     });
   }
-  if(el("payCreditToggle").checked){
-    parts.push({method:"store_credit",amount:amount("payCreditAmount")});
-  }
+  if(el("payCreditToggle").checked)parts.push({method:"store_credit",amount:amount("payCreditAmount")});
   if(!parts.length){
     el("paymentMessage").innerHTML='<p class="error">حداقل یک روش پرداخت را انتخاب کنید.</p>';
     return;
   }
   if(parts.some(p=>!Number.isSafeInteger(p.amount)||p.amount<=0)){
     el("paymentMessage").innerHTML='<p class="error">مبلغ هر روش باید عدد صحیح و بیشتر از صفر باشد.</p>';
-    return;
-  }
-  if(parts.reduce((sum,p)=>sum+p.amount,0)!==Math.round(lastOrderFinalAmount)){
-    el("paymentMessage").innerHTML='<p class="error">مجموع اجزای پرداخت باید دقیقاً برابر مبلغ نهایی سفارش ('+price(lastOrderFinalAmount)+' تومان) باشد.</p>';
     return;
   }
   const transferFile=el("payTransferReceipt").files?.[0];
@@ -1869,8 +1928,36 @@ async function submitPaymentParts(event){
   paymentSubmitting=true;button.disabled=true;button.textContent="در حال ثبت پرداخت…";
   el("paymentMessage").textContent="";
   try{
-    const requestId=paymentRequestId(window.lastTrackingToken,parts);
     await rpc("expire_guest_credit_reservations_v1",{});
+    let balance=null;
+    try{
+      balance=await rpc("get_guest_payment_balance_v1",{
+        p_tracking_token:window.lastTrackingToken,p_phone:lastOrderPhone
+      });
+      lastOrderRemainingAmount=Number(balance?.remaining_amount??lastOrderFinalAmount);
+      lastOrderCanSubmitMore=balance?.can_submit_more!==false;
+    }catch(balanceError){
+      lastOrderRemainingAmount=lastOrderFinalAmount;
+      lastOrderCanSubmitMore=true;
+    }
+
+    const previousRequest=savedPaymentRequest(window.lastTrackingToken,parts);
+    if(lastOrderRemainingAmount<=0){
+      el("paymentPanel").hidden=true;
+      return;
+    }
+    if(!lastOrderCanSubmitMore&&!previousRequest?.created){
+      throw new Error("یک جزء پرداخت قبلی هنوز در انتظار بررسی یا وصول است.");
+    }
+    if(lastOrderCanSubmitMore&&previousRequest?.created){
+      clearPaymentRequest(window.lastTrackingToken);
+    }
+    if(parts.reduce((sum,p)=>sum+p.amount,0)!==Math.round(lastOrderRemainingAmount)){
+      el("paymentTotal").textContent="مبلغ باقی‌مانده برای پرداخت: "+price(lastOrderRemainingAmount)+" تومان";
+      throw new Error("مجموع اجزای جدید باید دقیقاً برابر مبلغ باقی‌مانده ("+price(lastOrderRemainingAmount)+" تومان) باشد.");
+    }
+
+    const requestId=paymentRequestId(window.lastTrackingToken,parts);
     const result=await rpc("create_guest_payment_parts_v2",{
       p_tracking_token:window.lastTrackingToken,
       p_phone:lastOrderPhone,
@@ -1879,11 +1966,15 @@ async function submitPaymentParts(event){
     });
     const createdParts=Array.isArray(result?.parts)?result.parts:[];
     if(!createdParts.length)throw new Error("سرور اجزای پرداخت را برنگرداند.");
+    markPaymentRequestCreated(window.lastTrackingToken,parts);
+
     const transferPart=createdParts.find(p=>p.method==="transfer");
     if(transferPart){
       await uploadTransferReceipt(window.lastTrackingToken,lastOrderPhone,transferPart.payment_part_id,transferFile);
     }
-    el("paymentMessage").innerHTML='<p class="success">اجزای پرداخت ثبت شد. وضعیت آن‌ها را می‌توانید با کد رهگیری سفارش پیگیری کنید؛ رسید کارت‌به‌کارت در انتظار بررسی فروشنده است.</p>';
+    lastOrderCanSubmitMore=false;
+    el("paymentForm").hidden=true;
+    el("paymentMessage").innerHTML='<p class="success">اجزای پرداخت ثبت شد و در انتظار بررسی فروشنده است. وضعیت را با کد رهگیری سفارش پیگیری کنید.</p>';
     button.textContent="پرداخت ثبت شد";
     button.disabled=true;
   }catch(error){
