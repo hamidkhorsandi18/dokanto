@@ -800,7 +800,7 @@ BEGIN
   FROM public.stores AS s
   WHERE s.id = v_part.store_id;
 
-  IF v_owner <> v_user THEN
+  IF v_owner IS DISTINCT FROM v_user THEN
     RAISE EXCEPTION 'این چک متعلق به فروشگاه شما نیست';
   END IF;
   IF v_part.status <> 'due' THEN
@@ -878,7 +878,7 @@ BEGIN
      OR length(v_phone) < 10
      OR p_credit_limit IS NULL OR p_credit_limit < 0
      OR p_credit_limit <> trunc(p_credit_limit)
-     OR p_credit_due_days NOT BETWEEN 1 AND 365
+     OR p_credit_due_days IS NULL OR p_credit_due_days NOT BETWEEN 1 AND 365
      OR p_is_active IS NULL THEN
     RAISE EXCEPTION 'اطلاعات حساب اعتباری معتبر نیست';
   END IF;
@@ -886,7 +886,7 @@ BEGIN
   SELECT owner_id INTO v_owner
   FROM public.stores
   WHERE id=p_store_id;
-  IF NOT FOUND OR v_owner <> v_user THEN
+  IF NOT FOUND OR v_owner IS DISTINCT FROM v_user THEN
     RAISE EXCEPTION 'این فروشگاه متعلق به شما نیست';
   END IF;
 
@@ -945,7 +945,7 @@ BEGIN
   END IF;
 
   SELECT owner_id INTO v_owner FROM public.stores WHERE id=v_account.store_id;
-  IF v_owner <> v_user THEN
+  IF v_owner IS DISTINCT FROM v_user THEN
     RAISE EXCEPTION 'این حساب متعلق به فروشگاه شما نیست';
   END IF;
 
