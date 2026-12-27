@@ -125,7 +125,7 @@
 <script>
 const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 const KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
-let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],creditLedger=[],editingProductId=null;
+let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],editingProductId=null;
 const $=id=>document.getElementById(id);
 function headers(extra={}){return {apikey:KEY,Authorization:"Bearer "+(session?.access_token||KEY),"Content-Type":"application/json",...extra}}
 async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{...headers(),...(options.headers||{})}});const t=await r.text();let data;try{data=t?JSON.parse(t):null}catch{data=t}if(!r.ok)throw new Error(data?.message||data?.msg||data?.hint||("خطای سرور: "+r.status));return data}
@@ -160,14 +160,13 @@ async function selectStore(){storeId=$("storeSelect").value;await loadAll()}
 async function loadAll(){
   if(!storeId)return;
   try{
-    const [p,o,parts,accounts,ledger]=await Promise.all([
+    const [p,o,parts,accounts]=await Promise.all([
       request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),
       request("/rest/v1/orders?select=id,customer_name,customer_phone,total_amount,discount_amount,final_amount,payment_status,order_status,fulfillment_method,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100"),
       request("/rest/v1/order_payment_parts?select=id,order_id,store_id,method,amount,status,created_at,review_note&store_id=eq."+storeId+"&order=created_at.desc"),
       request("/rest/v1/store_credit_accounts?select=id,customer_name,customer_phone,credit_limit,is_active,updated_at&store_id=eq."+storeId+"&order=updated_at.desc"),
-      request("/rest/v1/store_credit_ledger?select=account_id,entry_type,amount,direction,due_date,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=500")
     ]);
-    products=p||[];orders=o||[];paymentParts=parts||[];creditAccounts=accounts||[];creditLedger=ledger||[];
+    products=p||[];orders=o||[];paymentParts=parts||[];creditAccounts=accounts||[];
     const orderIds=orders.map(x=>x.id);
     const partIds=paymentParts.map(x=>x.id);
     const [items,receipts,chequeRows]=await Promise.all([
@@ -470,12 +469,10 @@ function renderPayments(){
     '</article>';
   }).join(""):'چکی ثبت نشده است.';
   $("creditAccountsList").innerHTML=creditAccounts.length?creditAccounts.map(account=>{
-    const balance=creditLedger.filter(entry=>entry.account_id===account.id).reduce((sum,entry)=>sum+(entry.direction==="debit"?1:-1)*Number(entry.amount||0),0);
-    const available=Math.max(0,Number(account.credit_limit||0)-balance);
     return '<article class="item"><div class="row"><b>'+escapeHtml(account.customer_name)+'</b><span class="badge '+(account.is_active?"green":"red")+'">'+(account.is_active?"فعال":"غیرفعال")+'</span></div>'+
       '<div>'+escapeHtml(account.customer_phone)+'</div>'+
-      '<div>سقف اعتبار: '+money(account.credit_limit)+' · مانده بدهی: '+money(balance)+'</div>'+
-      '<div class="muted">مانده قابل استفاده (بدون احتساب رزروهای در انتظار): '+money(available)+'</div></article>';
+      '<div>سقف اعتبار: '+money(account.credit_limit)+'</div>'+
+      '<div class="muted">مانده بدهی و اعتبار قابل استفاده پس از تکمیل گزارش امن سرور نمایش داده می‌شود.</div></article>';
   }).join(""):'حساب اعتباری برای این فروشگاه ثبت نشده است.';
 }
 function showTab(tab){["products","orders","payments","add"].forEach(x=>$(x+"Tab").classList.toggle("hidden",x!==tab));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab))}
