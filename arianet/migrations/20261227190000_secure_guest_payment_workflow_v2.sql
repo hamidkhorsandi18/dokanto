@@ -1121,6 +1121,7 @@ DECLARE
   v_remaining numeric;
   v_alloc numeric;
   v_charge record;
+  v_order_id uuid;
   v_note text := nullif(trim(coalesce(p_note,'')), '');
 BEGIN
   IF v_user IS NULL OR p_account_id IS NULL OR p_request_id IS NULL
@@ -1130,8 +1131,7 @@ BEGIN
 
   SELECT a.* INTO v_account
   FROM public.store_credit_accounts AS a
-  WHERE a.id=p_account_id
-  FOR UPDATE;
+  WHERE a.id=p_account_id;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'حساب اعتباری پیدا نشد';
@@ -1140,6 +1140,33 @@ BEGIN
   SELECT owner_id INTO v_owner FROM public.stores WHERE id=v_account.store_id;
   IF v_owner IS DISTINCT FROM v_user THEN
     RAISE EXCEPTION 'این حساب متعلق به فروشگاه شما نیست';
+  END IF;
+
+  -- Lock every affected order first, in a stable order, before the account.
+  FOR v_order_id IN
+    SELECT DISTINCT l.order_id
+    FROM public.store_credit_ledger AS l
+    WHERE l.account_id=v_account.id
+      AND l.entry_type='charge'
+      AND l.order_id IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM public.store_credit_ledger AS reversal
+        WHERE reversal.reference_entry_id=l.id
+          AND reversal.entry_type='reversal'
+          AND reversal.direction='credit'
+      )
+    ORDER BY l.order_id
+  LOOP
+    PERFORM 1 FROM public.orders AS o WHERE o.id=v_order_id FOR UPDATE;
+  END LOOP;
+
+  SELECT a.* INTO v_account
+  FROM public.store_credit_accounts AS a
+  WHERE a.id=p_account_id
+  FOR UPDATE;
+
+  IF NOT FOUND OR v_account.is_active IS NOT TRUE THEN
+    RAISE EXCEPTION 'حساب اعتباری فعال پیدا نشد';
   END IF;
 
   SELECT coalesce(sum(CASE WHEN direction='debit' THEN amount ELSE -amount END),0)
