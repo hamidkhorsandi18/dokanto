@@ -117,7 +117,7 @@ REVOKE ALL ON FUNCTION public.create_guest_order_with_payment_parts_v1(
 
 GRANT EXECUTE ON FUNCTION public.create_guest_order_with_payment_parts_v1(
   uuid, uuid, text, text, text, jsonb, text, uuid, text, uuid, jsonb
-) TO authenticated;
+) TO anon, authenticated;
 
 COMMENT ON FUNCTION public.create_guest_order_with_payment_parts_v1(
   uuid, uuid, text, text, text, jsonb, text, uuid, text, uuid, jsonb
