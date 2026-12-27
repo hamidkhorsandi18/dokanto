@@ -68,13 +68,18 @@ BEGIN
     ELSE p_shipping_address
   END;
 
-  v_internal_request_id := (
-    substr(pg_catalog.md5(p_request_id::text || ':' || v_method), 1, 8) || '-' ||
-    substr(pg_catalog.md5(p_request_id::text || ':' || v_method), 9, 4) || '-' ||
-    substr(pg_catalog.md5(p_request_id::text || ':' || v_method), 13, 4) || '-' ||
-    substr(pg_catalog.md5(p_request_id::text || ':' || v_method), 17, 4) || '-' ||
-    substr(pg_catalog.md5(p_request_id::text || ':' || v_method), 21, 12)
-  )::uuid;
+  IF v_method = 'delivery' THEN
+    -- Preserve compatibility with the existing v5 function during a staged rollout.
+    v_internal_request_id := p_request_id;
+  ELSE
+    v_internal_request_id := (
+      substr(pg_catalog.md5(p_request_id::text || ':' || v_method), 1, 8) || '-' ||
+      substr(pg_catalog.md5(p_request_id::text || ':' || v_method), 9, 4) || '-' ||
+      substr(pg_catalog.md5(p_request_id::text || ':' || v_method), 13, 4) || '-' ||
+      substr(pg_catalog.md5(p_request_id::text || ':' || v_method), 17, 4) || '-' ||
+      substr(pg_catalog.md5(p_request_id::text || ':' || v_method), 21, 12)
+    )::uuid;
+  END IF;
 
   v_tracking_token := public.create_guest_order_v5(
     p_cart_id,
