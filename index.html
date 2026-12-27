@@ -652,6 +652,7 @@ footer strong{color:var(--gold-light)}
     <section id="paymentPanel" class="panel" hidden style="margin-top:16px">
       <h3>ثبت روش‌های پرداخت</h3>
       <p id="paymentTotal" class="muted"></p>
+      <button id="refreshPaymentBalanceButton" type="button" class="btn">به‌روزرسانی وضعیت و مبلغ باقی‌مانده</button>
       <p class="muted">می‌توانید مبلغ سفارش را بین چند روش تقسیم کنید؛ مجموع مبالغ باید دقیقاً برابر مبلغ نهایی باشد.</p>
       <form id="paymentForm">
         <div id="transferOption" class="item" hidden>
@@ -1504,6 +1505,7 @@ document.querySelectorAll('input[name="fulfillmentMethod"]').forEach(input=>{
 /* ثبت سفارش */
 
 el("paymentForm").addEventListener("submit",submitPaymentParts);
+el("refreshPaymentBalanceButton").addEventListener("click",refreshPaymentBalance);
 ["payTransferToggle","payChequeToggle","payCreditToggle"].forEach(id=>el(id).addEventListener("change",updatePaymentMethodFields));
 el("checkoutForm").addEventListener("submit",async function(e){
   e.preventDefault();
@@ -1749,6 +1751,34 @@ async function copyTracking(){
   }
 }
 
+async function refreshPaymentBalance(){
+  const button=el("refreshPaymentBalanceButton");
+  button.disabled=true;button.textContent="در حال بررسی…";
+  try{
+    await rpc("expire_guest_credit_reservations_v1",{});
+    const balance=await rpc("get_guest_payment_balance_v1",{
+      p_tracking_token:window.lastTrackingToken,
+      p_phone:lastOrderPhone
+    });
+    lastOrderRemainingAmount=Number(balance?.remaining_amount||0);
+    lastOrderCanSubmitMore=balance?.can_submit_more===true;
+    el("paymentTotal").textContent="مبلغ باقی‌مانده برای پرداخت: "+price(lastOrderRemainingAmount)+" تومان";
+    if(lastOrderRemainingAmount<=0){
+      el("paymentForm").hidden=true;
+      el("paymentMessage").innerHTML='<p class="success">مبلغ سفارش کامل پرداخت یا تأیید شده است.</p>';
+    }else if(lastOrderCanSubmitMore){
+      el("paymentForm").hidden=false;
+      el("paymentMessage").innerHTML='<p class="message">اکنون می‌توانید اجزای مبلغ باقی‌مانده را ثبت کنید.</p>';
+    }else{
+      el("paymentForm").hidden=true;
+      el("paymentMessage").innerHTML='<p class="message">یک جزء پرداخت هنوز در انتظار بررسی فروشنده یا وصول چک است.</p>';
+    }
+  }catch(error){
+    el("paymentMessage").innerHTML='<p class="error">به‌روزرسانی وضعیت پرداخت ناموفق بود: '+esc(error.message)+'</p>';
+  }finally{
+    button.disabled=false;button.textContent="به‌روزرسانی وضعیت و مبلغ باقی‌مانده";
+  }
+}
 function renderPaymentForm(){
   const total=Math.round(Number.isFinite(lastOrderRemainingAmount)?lastOrderRemainingAmount:lastOrderFinalAmount);
   if(!Number.isSafeInteger(total)||total<=0){el("paymentPanel").hidden=true;return;}
