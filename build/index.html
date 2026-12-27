@@ -652,6 +652,7 @@ footer strong{color:var(--gold-light)}
     <section id="paymentPanel" class="panel" hidden style="margin-top:16px">
       <h3>ثبت روش‌های پرداخت</h3>
       <p id="paymentTotal" class="muted"></p>
+      <div id="paymentHistory" class="muted"></div>
       <button id="refreshPaymentBalanceButton" type="button" class="btn">به‌روزرسانی وضعیت و مبلغ باقی‌مانده</button>
       <p class="muted">می‌توانید مبلغ سفارش را بین چند روش تقسیم کنید؛ مجموع مبالغ باید دقیقاً برابر مبلغ نهایی باشد.</p>
       <form id="paymentForm">
@@ -741,6 +742,7 @@ let paymentSubmitting=false;
 let lastOrderFinalAmount=0;
 let lastOrderRemainingAmount=0;
 let lastOrderCanSubmitMore=true;
+let lastOrderPaymentParts=[];
 let lastOrderPhone="";
 let trackingBusy=false;
 let activeFilter="all";
@@ -1655,6 +1657,7 @@ el("checkoutForm").addEventListener("submit",async function(e){
         });
         lastOrderRemainingAmount=Number(balance?.remaining_amount??lastOrderFinalAmount);
         lastOrderCanSubmitMore=balance?.can_submit_more!==false;
+        lastOrderPaymentParts=Array.isArray(balance?.parts)?balance.parts:[];
       }catch(balanceError){
         lastOrderRemainingAmount=lastOrderFinalAmount;
         lastOrderCanSubmitMore=true;
@@ -1751,6 +1754,16 @@ async function copyTracking(){
   }
 }
 
+function renderPaymentHistory(){
+  const host=el("paymentHistory");
+  const methods={transfer:"کارت‌به‌کارت",cheque:"چک صیادی",store_credit:"اعتبار فروشگاه"};
+  const statuses={pending:"در انتظار بررسی",submitted:"رسید ارسال شده؛ در انتظار بررسی",approved:"تأیید شده",rejected:"رد شده",due:"در انتظار وصول چک",settled:"تسویه‌شده",cancelled:"لغوشده"};
+  if(!lastOrderPaymentParts.length){host.innerHTML="";return;}
+  host.innerHTML='<div class="item"><b>وضعیت اجزای پرداخت قبلی</b>'+
+    lastOrderPaymentParts.map(part=>'<div>'+esc(methods[part.method]||part.method)+' · '+price(part.amount)+' تومان · '+esc(statuses[part.status]||part.status)+
+      (part.review_note?' · '+esc(part.review_note):"")+'</div>').join("")+
+    '</div>';
+}
 async function refreshPaymentBalance(){
   const button=el("refreshPaymentBalanceButton");
   button.disabled=true;button.textContent="در حال بررسی…";
@@ -1762,11 +1775,14 @@ async function refreshPaymentBalance(){
     });
     lastOrderRemainingAmount=Number(balance?.remaining_amount||0);
     lastOrderCanSubmitMore=balance?.can_submit_more===true;
+    lastOrderPaymentParts=Array.isArray(balance?.parts)?balance.parts:[];
+    renderPaymentHistory();
     el("paymentTotal").textContent="مبلغ باقی‌مانده برای پرداخت: "+price(lastOrderRemainingAmount)+" تومان";
     if(lastOrderRemainingAmount<=0){
       el("paymentForm").hidden=true;
       el("paymentMessage").innerHTML='<p class="success">مبلغ سفارش کامل پرداخت یا تأیید شده است.</p>';
     }else if(lastOrderCanSubmitMore){
+      paymentSubmitting=false;
       el("paymentForm").hidden=false;
       el("submitPaymentButton").disabled=false;
       el("submitPaymentButton").textContent="ثبت اجزای پرداخت";
@@ -1786,6 +1802,7 @@ function renderPaymentForm(){
   const total=Math.round(Number.isFinite(lastOrderRemainingAmount)?lastOrderRemainingAmount:lastOrderFinalAmount);
   if(!Number.isSafeInteger(total)||total<=0){el("paymentPanel").hidden=true;return;}
   el("paymentTotal").textContent="مبلغ باقی‌مانده برای پرداخت: "+price(total)+" تومان";
+  renderPaymentHistory();
   if(!lastOrderCanSubmitMore){
     el("paymentForm").hidden=true;
     el("paymentMessage").innerHTML='<p class="message">یک جزء پرداخت قبلی در انتظار بررسی فروشنده یا وصول چک است. پس از تعیین وضعیت آن، امکان ثبت مبلغ باقی‌مانده فراهم می‌شود.</p>';
@@ -1972,12 +1989,32 @@ async function submitPaymentParts(event){
     if(transferPart){
       await uploadTransferReceipt(window.lastTrackingToken,lastOrderPhone,transferPart.payment_part_id,transferFile);
     }
+    try{
+      const summary=await rpc("get_guest_payment_balance_v1",{
+        p_tracking_token:window.lastTrackingToken,p_phone:lastOrderPhone
+      });
+      lastOrderRemainingAmount=Number(summary?.remaining_amount??lastOrderRemainingAmount);
+      lastOrderCanSubmitMore=summary?.can_submit_more===true;
+      lastOrderPaymentParts=Array.isArray(summary?.parts)?summary.parts:[];
+      renderPaymentHistory();
+    }catch(summaryError){}
     lastOrderCanSubmitMore=false;
     el("paymentForm").hidden=true;
     el("paymentMessage").innerHTML='<p class="success">اجزای پرداخت ثبت شد و در انتظار بررسی فروشنده است. وضعیت را با کد رهگیری سفارش پیگیری کنید.</p>';
     button.textContent="پرداخت ثبت شد";
     button.disabled=true;
   }catch(error){
+    try{
+      const summary=await rpc("get_guest_payment_balance_v1",{
+        p_tracking_token:window.lastTrackingToken,p_phone:lastOrderPhone
+      });
+      lastOrderRemainingAmount=Number(summary?.remaining_amount??lastOrderRemainingAmount);
+      lastOrderCanSubmitMore=summary?.can_submit_more===true;
+      lastOrderPaymentParts=Array.isArray(summary?.parts)?summary.parts:[];
+      renderPaymentHistory();
+    }catch(summaryError){}
+    const retryState=savedPaymentRequest(window.lastTrackingToken,parts);
+    if(!lastOrderCanSubmitMore&&!retryState?.created)el("paymentForm").hidden=true;
     el("paymentMessage").innerHTML='<p class="error">ثبت پرداخت کامل نشد: '+esc(error.message)+'</p>';
     paymentSubmitting=false;button.disabled=false;button.textContent="تلاش دوباره برای ثبت پرداخت";
   }
