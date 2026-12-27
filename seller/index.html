@@ -99,10 +99,22 @@
 <button class="active" data-tab="products" onclick="showTab('products')">کالاها</button>
 <button data-tab="orders" onclick="showTab('orders')">سفارش‌ها</button>
 <button data-tab="payments" onclick="showTab('payments')">پرداخت‌ها و اعتبار</button>
+<button data-tab="reports" onclick="showTab('reports')">گزارش فروش</button>
 <button data-tab="add" onclick="showTab('add')">افزودن کالا</button>
 </nav>
 <section id="productsTab" class="panel"><div class="row"><h2>مدیریت کالاها</h2><button class="gold" onclick="showTab('add')">＋ کالای جدید</button></div><div id="productsList" class="muted">در حال دریافت کالاها…</div></section>
 <section id="ordersTab" class="panel hidden"><h2>سفارش‌های فروشگاه</h2><input id="orderSearch" placeholder="جست‌وجو با نام، موبایل یا کد سفارش"><div id="ordersList" class="muted">در حال دریافت سفارش‌ها…</div></section>
+<section id="reportsTab" class="panel hidden">
+  <h2>گزارش فروش فروشگاه</h2>
+  <p class="muted">این گزارش بر اساس حداکثر ۱۰۰ سفارش اخیر دریافت‌شده در پنل محاسبه می‌شود؛ مبالغ پرداخت‌نشده در درآمد لحاظ نمی‌شوند.</p>
+  <div class="grid">
+    <div class="stat"><span class="muted">درآمد پرداخت‌شده</span><b id="reportRevenue">۰</b></div>
+    <div class="stat"><span class="muted">سفارش‌های پرداخت‌شده</span><b id="reportPaidOrders">۰</b></div>
+    <div class="stat"><span class="muted">کالاهای کم‌موجودی (۵ یا کمتر)</span><b id="reportLowStock">۰</b></div>
+  </div>
+  <h3 style="margin-top:18px">فروش ماهانه</h3><div id="monthlySalesReport" class="muted">برای نمایش گزارش، اطلاعات سفارش‌ها را به‌روزرسانی کنید.</div>
+  <h3 style="margin-top:18px">کالاهای کم‌موجودی</h3><div id="lowStockReport" class="muted"></div>
+</section>
 <section id="paymentsTab" class="panel hidden">
   <h2>پرداخت‌ها و دفتر اعتبار</h2>
   <div id="paymentCapabilityNotice" class="notice">در حال بررسی دسترسی امن عملیات مالی…</div>
@@ -208,7 +220,7 @@ async function loadAll(){
     $("optCheque").checked=st?.accepts_cheque===true;$("optPickup").checked=st?.accepts_store_pickup===true;
     $("productCount").textContent=products.length;$("orderCount").textContent=orders.length;
     $("pendingCount").textContent=orders.filter(x=>x.order_status==="pending").length;
-    renderProducts();renderOrders();renderPayments();
+    renderProducts();renderOrders();renderPayments();renderSellerReport();
   }catch(e){
     $("productsList").textContent=e.message;$("ordersList").textContent=e.message;
     $("paymentPartsList").textContent=e.message;
@@ -631,7 +643,33 @@ async function recordCreditRepayment(e){
   }catch(error){message("repaymentMsg",error.message)}
   finally{button.disabled=false;button.textContent="ثبت بازپرداخت"}
 }
-function showTab(tab){["products","orders","payments","add"].forEach(x=>$(x+"Tab").classList.toggle("hidden",x!==tab));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab))}
+
+function renderSellerReport(){
+  const paid=orders.filter(o=>o.payment_status==="paid");
+  const revenue=paid.reduce((sum,o)=>sum+Number(o.final_amount||0),0);
+  const low=products.filter(p=>p.is_active&&Number(p.stock)<=5);
+  $("reportRevenue").textContent=money(revenue);
+  $("reportPaidOrders").textContent=paid.length.toLocaleString("fa-IR");
+  $("reportLowStock").textContent=low.length.toLocaleString("fa-IR");
+  const monthly=new Map();
+  paid.forEach(o=>{
+    const d=new Date(o.created_at);
+    if(Number.isNaN(d.getTime()))return;
+    const key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+    const item=monthly.get(key)||{amount:0,count:0,date:d};
+    item.amount+=Number(o.final_amount||0);item.count++;monthly.set(key,item);
+  });
+  const rows=[...monthly.values()].sort((a,b)=>a.date-b.date).slice(-6);
+  const max=Math.max(1,...rows.map(x=>x.amount));
+  $("monthlySalesReport").innerHTML=rows.length?rows.map(x=>{
+    const label=new Intl.DateTimeFormat("fa-IR",{month:"long",year:"numeric"}).format(x.date);
+    const width=Math.max(2,Math.round(x.amount/max*100));
+    return '<div class="item"><div class="row"><b>'+escapeHtml(label)+'</b><span>'+money(x.amount)+' تومان</span></div><div style="height:10px;background:#edf1f6;border-radius:10px;overflow:hidden;margin:8px 0"><div style="height:100%;width:'+width+'%;background:var(--gold);border-radius:10px"></div></div><div class="muted">'+x.count.toLocaleString("fa-IR")+' سفارش پرداخت‌شده</div></div>';
+  }).join(""):"در سفارش‌های دریافت‌شده، فروش پرداخت‌شده‌ای برای نمایش وجود ندارد.";
+  $("lowStockReport").innerHTML=low.length?low.map(p=>'<div class="item"><div class="row"><b>'+escapeHtml(p.name)+'</b><span class="badge '+(Number(p.stock)===0?"red":"")+'">موجودی: '+Number(p.stock).toLocaleString("fa-IR")+'</span></div></div>').join(""):"کالای فعال با موجودی ۵ عدد یا کمتر وجود ندارد.";
+}
+
+function showTab(tab){["products","orders","payments","reports","add"].forEach(x=>$(x+"Tab").classList.toggle("hidden",x!==tab));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab))}
 $("orderSearch").addEventListener("input",renderOrders);
 $("creditAccountForm").addEventListener("submit",saveCreditAccount);
 $("creditRepaymentForm").addEventListener("submit",recordCreditRepayment);$("loginForm").addEventListener("submit",login);
