@@ -29,6 +29,20 @@
 <div class="row"><div><h2 style="margin:0">داشبورد فروشنده</h2><div class="muted" id="userLabel"></div></div><button class="light" onclick="loadAll()">به‌روزرسانی</button></div>
 <label for="storeSelect">انتخاب فروشگاه</label><select id="storeSelect" onchange="selectStore()"></select>
 <div id="storeInfo" class="muted"></div>
+<section class="item">
+  <h3>ویرایش اطلاعات فروشگاه</h3>
+  <form id="storeProfileForm">
+    <label>نام فروشگاه</label><input id="editStoreName" required maxlength="120">
+    <label>توضیحات</label><textarea id="editStoreDescription" rows="3"></textarea>
+    <div class="formgrid">
+      <div><label>شماره تماس</label><input id="editStorePhone" inputmode="tel"></div>
+      <div><label>نشانی فروشگاه</label><input id="editStoreAddress"></div>
+    </div>
+    <label>تغییر لوگو (اختیاری)</label><input id="editStoreLogo" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+    <img id="editStoreLogoPreview" class="hidden" alt="پیش‌نمایش لوگو" style="max-width:120px;max-height:120px;object-fit:contain;border-radius:12px;margin:8px 0">
+    <button type="submit" class="light">ذخیره اطلاعات فروشگاه</button><div id="storeProfileMsg"></div>
+  </form>
+</section>
 <div id="storeSharePanel" class="item hidden">
   <b>لینک و QR فروشگاه</b>
   <p class="muted">این لینک را برای مشتری بفرستید؛ مشتری بدون نصب برنامه وارد فروشگاه می‌شود.</p>
@@ -112,7 +126,7 @@ async function restore(){try{const raw=sessionStorage.getItem("dokanto_seller_se
 async function enterApp(){const u=await request("/auth/v1/user");sellerUserId=u.id;$("userLabel").textContent=u.email||u.phone||"حساب فروشنده";$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");await loadStores()}
 function logout(){session=null;sessionStorage.removeItem("dokanto_seller_session");$("appView").classList.add("hidden");$("logoutBtn").classList.add("hidden");$("loginView").classList.remove("hidden")}
 async function loadStores(){
-  stores=await request("/rest/v1/stores?select=id,name,description,is_active,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup,show_stock&order=created_at.desc");
+  stores=await request("/rest/v1/stores?select=id,name,description,phone,address,logo_url,is_active,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup,show_stock&order=created_at.desc");
   if(!Array.isArray(stores)||!stores.length){
     storeId=null;
     $("storeSelect").innerHTML='<option value="">هنوز فروشگاهی ندارید</option>';
@@ -129,7 +143,7 @@ async function loadStores(){
   await loadAll();
 }
 async function selectStore(){storeId=$("storeSelect").value;await loadAll()}
-async function loadAll(){if(!storeId)return;try{const [p,o]=await Promise.all([request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),request("/rest/v1/orders?select=id,customer_name,customer_phone,total_amount,discount_amount,final_amount,payment_status,order_status,fulfillment_method,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100")]);products=p||[];orders=o||[];orderItems=orders.length?await request("/rest/v1/order_items?select=order_id,product_name,quantity,unit_price,total_price&order_id=in.("+orders.map(x=>x.id).join(",")+")"):[];const st=stores.find(x=>x.id===storeId);updateStoreShareLink();$("storeInfo").textContent=(st?.description||"")+" · "+(st?.accepts_store_pickup?"تحویل حضوری فعال":"تحویل حضوری غیرفعال");$("showStockToggle").checked=st?.show_stock!==false;$("optCash").checked=st?.accepts_cash===true;$("optCredit").checked=st?.accepts_credit===true;$("optCheque").checked=st?.accepts_cheque===true;$("optPickup").checked=st?.accepts_store_pickup===true;$("productCount").textContent=products.length;$("orderCount").textContent=orders.length;$("pendingCount").textContent=orders.filter(x=>x.order_status==="pending").length;renderProducts();renderOrders()}catch(e){$("productsList").textContent=e.message;$("ordersList").textContent=e.message}}
+async function loadAll(){if(!storeId)return;try{const [p,o]=await Promise.all([request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),request("/rest/v1/orders?select=id,customer_name,customer_phone,total_amount,discount_amount,final_amount,payment_status,order_status,fulfillment_method,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100")]);products=p||[];orders=o||[];orderItems=orders.length?await request("/rest/v1/order_items?select=order_id,product_name,quantity,unit_price,total_price&order_id=in.("+orders.map(x=>x.id).join(",")+")"):[];const st=stores.find(x=>x.id===storeId);$("editStoreName").value=st?.name||"";$("editStoreDescription").value=st?.description||"";$("editStorePhone").value=st?.phone||"";$("editStoreAddress").value=st?.address||"";updateStoreShareLink();$("storeInfo").textContent=(st?.description||"")+" · "+(st?.accepts_store_pickup?"تحویل حضوری فعال":"تحویل حضوری غیرفعال");$("showStockToggle").checked=st?.show_stock!==false;$("optCash").checked=st?.accepts_cash===true;$("optCredit").checked=st?.accepts_credit===true;$("optCheque").checked=st?.accepts_cheque===true;$("optPickup").checked=st?.accepts_store_pickup===true;$("productCount").textContent=products.length;$("orderCount").textContent=orders.length;$("pendingCount").textContent=orders.filter(x=>x.order_status==="pending").length;renderProducts();renderOrders()}catch(e){$("productsList").textContent=e.message;$("ordersList").textContent=e.message}}
 function updateStoreShareLink(){
   if(!storeId)return;
   const url=new URL("/",location.origin);
@@ -258,6 +272,29 @@ async function uploadProductImage(file){
   }
   return API+"/storage/v1/object/public/dokanto-products/"+encodedPath;
 }
+async function saveStoreProfile(e){
+  e.preventDefault();$("storeProfileMsg").innerHTML="";
+  const button=$("storeProfileForm").querySelector("button");
+  button.disabled=true;button.textContent="در حال ذخیره…";
+  try{
+    const st=stores.find(x=>x.id===storeId);
+    const file=$("editStoreLogo").files?.[0];
+    const logoUrl=file?await uploadStoreLogo(file):(st?.logo_url||null);
+    const payload={
+      name:$("editStoreName").value.trim(),
+      description:$("editStoreDescription").value.trim()||null,
+      phone:$("editStorePhone").value.trim()||null,
+      address:$("editStoreAddress").value.trim()||null,
+      logo_url:logoUrl
+    };
+    await request("/rest/v1/stores?id=eq."+storeId,{
+      method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(payload)
+    });
+    message("storeProfileMsg","اطلاعات فروشگاه ذخیره شد.","ok");
+    await loadStores();
+  }catch(error){message("storeProfileMsg",error.message)}
+  finally{button.disabled=false;button.textContent="ذخیره اطلاعات فروشگاه"}
+}
 async function uploadStoreLogo(file){
   if(!sellerUserId)throw new Error("شناسه حساب فروشنده پیدا نشد؛ دوباره وارد شوید.");
   const allowed={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"};
@@ -367,6 +404,8 @@ function showTab(tab){["products","orders","add"].forEach(x=>$(x+"Tab").classLis
 $("orderSearch").addEventListener("input",renderOrders);$("loginForm").addEventListener("submit",login);
 $("productForm").addEventListener("submit",addProduct);
 $("storeForm").addEventListener("submit",createStore);
+$("storeProfileForm").addEventListener("submit",saveStoreProfile);
+$("editStoreLogo").addEventListener("change",()=>{const file=$("editStoreLogo").files?.[0],preview=$("editStoreLogoPreview");if(!file){preview.classList.add("hidden");preview.removeAttribute("src");return;}preview.src=URL.createObjectURL(file);preview.classList.remove("hidden");});
 $("pImageFile").addEventListener("change",()=>{
   const file=$("pImageFile").files?.[0],preview=$("pImagePreview");
   if(!file){preview.classList.add("hidden");preview.removeAttribute("src");return;}
