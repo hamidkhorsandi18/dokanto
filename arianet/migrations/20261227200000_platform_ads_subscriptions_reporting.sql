@@ -302,6 +302,61 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.seller_get_sales_report_v1(
+  p_store_id uuid,
+  p_months integer DEFAULT 6
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public', 'auth'
+AS $function$
+DECLARE
+  v_months integer := greatest(1, least(coalesce(p_months, 6), 24));
+  v_result jsonb;
+BEGIN
+  IF p_store_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.stores
+    WHERE id = p_store_id AND owner_id = auth.uid()
+  ) THEN
+    RAISE EXCEPTION 'فروشگاه پیدا نشد یا به حساب شما تعلق ندارد';
+  END IF;
+
+  SELECT jsonb_build_object(
+    'orders_total', (SELECT count(*) FROM public.orders WHERE store_id = p_store_id),
+    'orders_pending', (SELECT count(*) FROM public.orders WHERE store_id = p_store_id AND order_status = 'pending'),
+    'orders_paid', (SELECT count(*) FROM public.orders WHERE store_id = p_store_id AND payment_status = 'paid'),
+    'paid_revenue', (SELECT coalesce(sum(final_amount), 0) FROM public.orders WHERE store_id = p_store_id AND payment_status = 'paid'),
+    'low_stock_products', (SELECT count(*) FROM public.products WHERE store_id = p_store_id AND is_active IS TRUE AND stock <= 5),
+    'monthly_sales', (
+      SELECT coalesce(jsonb_agg(
+        jsonb_build_object(
+          'month', to_char(m.month_start, 'YYYY-MM'),
+          'revenue', coalesce(x.revenue, 0),
+          'orders', coalesce(x.orders, 0)
+        ) ORDER BY m.month_start
+      ), '[]'::jsonb)
+      FROM generate_series(
+        date_trunc('month', now()) - ((v_months - 1) * interval '1 month'),
+        date_trunc('month', now()),
+        interval '1 month'
+      ) AS m(month_start)
+      LEFT JOIN (
+        SELECT date_trunc('month', o.created_at) AS month_start,
+               sum(o.final_amount) AS revenue,
+               count(*) AS orders
+        FROM public.orders AS o
+        WHERE o.store_id = p_store_id
+          AND o.payment_status = 'paid'
+          AND o.created_at >= date_trunc('month', now()) - ((v_months - 1) * interval '1 month')
+        GROUP BY date_trunc('month', o.created_at)
+      ) AS x ON x.month_start = m.month_start
+    )
+  ) INTO v_result;
+  RETURN v_result;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.seller_get_finance_capabilities_v1(p_store_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -392,6 +447,7 @@ REVOKE ALL ON FUNCTION public.management_list_ads() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.management_save_ad(uuid,text,text,text,timestamptz,timestamptz,boolean,uuid[]) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.management_list_subscriptions() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.management_set_store_subscription(uuid,text,numeric,timestamptz,timestamptz,text,text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.seller_get_sales_report_v1(uuid,integer) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.seller_get_finance_capabilities_v1(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.seller_get_store_subscription_v1(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.management_get_overview() FROM PUBLIC, anon;
@@ -400,6 +456,7 @@ GRANT EXECUTE ON FUNCTION public.management_list_ads() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.management_save_ad(uuid,text,text,text,timestamptz,timestamptz,boolean,uuid[]) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.management_list_subscriptions() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.management_set_store_subscription(uuid,text,numeric,timestamptz,timestamptz,text,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.seller_get_sales_report_v1(uuid,integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.seller_get_finance_capabilities_v1(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.seller_get_store_subscription_v1(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.management_get_overview() TO authenticated;
