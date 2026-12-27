@@ -1750,7 +1750,7 @@ async function copyTracking(){
 }
 
 function renderPaymentForm(){
-  const total=Math.round(lastOrderRemainingAmount||lastOrderFinalAmount);
+  const total=Math.round(Number.isFinite(lastOrderRemainingAmount)?lastOrderRemainingAmount:lastOrderFinalAmount);
   if(!Number.isSafeInteger(total)||total<=0){el("paymentPanel").hidden=true;return;}
   el("paymentTotal").textContent="مبلغ باقی‌مانده برای پرداخت: "+price(total)+" تومان";
   if(!lastOrderCanSubmitMore){
@@ -1911,7 +1911,7 @@ async function submitPaymentParts(event){
     const previousRequest=savedPaymentRequest(window.lastTrackingToken,parts);
     if(lastOrderRemainingAmount<=0){
       el("paymentPanel").hidden=true;
-      throw new Error("این سفارش قبلاً به‌طور کامل پرداخت شده است.");
+      return;
     }
     if(!lastOrderCanSubmitMore&&!previousRequest?.created){
       throw new Error("یک جزء پرداخت قبلی هنوز در انتظار بررسی یا وصول است.");
