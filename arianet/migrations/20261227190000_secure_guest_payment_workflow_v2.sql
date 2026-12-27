@@ -611,6 +611,7 @@ BEGIN
   IF v_user IS NULL THEN
     RAISE EXCEPTION 'ورود فروشنده الزامی است';
   END IF;
+  PERFORM public.release_expired_store_credit_reservations();
   IF p_decision IS NULL OR p_decision NOT IN ('approve','reject') THEN
     RAISE EXCEPTION 'تصمیم بررسی معتبر نیست';
   END IF;
