@@ -84,6 +84,19 @@ BEGIN
     RAISE EXCEPTION 'Guest complaint RPC must be SECURITY DEFINER and callable by guests';
   END IF;
 
+  IF NOT (
+    SELECT p.prosecdef
+    FROM pg_proc p
+    WHERE p.oid = to_regprocedure('public.record_public_ad_event(uuid,uuid,text,uuid)')
+  ) THEN
+    RAISE EXCEPTION 'Public ad event RPC must be SECURITY DEFINER';
+  END IF;
+
+  IF position('pg_advisory_xact_lock' IN pg_get_functiondef('public.submit_guest_order_complaint_v1(uuid,text,text,uuid)'::regprocedure)) = 0
+     OR position('v_recent_count >= 3' IN pg_get_functiondef('public.submit_guest_order_complaint_v1(uuid,text,text,uuid)'::regprocedure)) = 0 THEN
+    RAISE EXCEPTION 'Complaint RPC must serialize and rate-limit submissions';
+  END IF;
+
   IF to_regprocedure('public.record_public_ad_event(uuid,uuid,text,uuid)') IS NULL THEN
     RAISE EXCEPTION 'Public ad event function is missing';
   END IF;
