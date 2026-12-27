@@ -364,7 +364,7 @@ BEGIN
     WHERE order_id = v_order.id
       AND status IN ('pending','submitted','due')
   ) THEN
-    RAISE EXCEPTION 'برای این سفارش اجزای پرداخت فعال یا تأییدشده وجود دارد';
+    RAISE EXCEPTION 'برای این سفارش اجزای پرداخت در انتظار بررسی یا وصول وجود دارد';
   END IF;
 
   UPDATE public.order_payment_parts
@@ -713,6 +713,7 @@ AS $function$
 DECLARE
   v_user uuid := auth.uid();
   v_part record;
+  v_part_ref record;
   v_owner uuid;
   v_order_status text;
   v_reservation record;
@@ -732,27 +733,37 @@ BEGIN
     RAISE EXCEPTION 'تصمیم بررسی معتبر نیست';
   END IF;
 
-  SELECT p.* INTO v_part
+  SELECT p.order_id,p.store_id
+  INTO v_part_ref
   FROM public.order_payment_parts AS p
-  WHERE p.id = p_payment_part_id
-  FOR UPDATE;
+  WHERE p.id=p_payment_part_id;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'جزء پرداخت پیدا نشد';
   END IF;
 
-  SELECT s.owner_id, o.order_status
-  INTO v_owner, v_order_status
+  -- Lock order before payment part to match checkout and expiry cleanup.
+  SELECT s.owner_id,o.order_status
+  INTO v_owner,v_order_status
   FROM public.stores AS s
-  JOIN public.orders AS o ON o.store_id = s.id
-  WHERE s.id = v_part.store_id AND o.id = v_part.order_id
+  JOIN public.orders AS o ON o.store_id=s.id
+  WHERE s.id=v_part_ref.store_id AND o.id=v_part_ref.order_id
   FOR UPDATE OF o;
 
   IF NOT FOUND OR v_owner IS DISTINCT FROM v_user THEN
     RAISE EXCEPTION 'این پرداخت متعلق به فروشگاه شما نیست';
   END IF;
-  IF v_order_status = 'cancelled' THEN
+  IF v_order_status='cancelled' THEN
     RAISE EXCEPTION 'سفارش لغو شده است';
+  END IF;
+
+  SELECT p.* INTO v_part
+  FROM public.order_payment_parts AS p
+  WHERE p.id=p_payment_part_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'جزء پرداخت پیدا نشد';
   END IF;
   IF v_part.status NOT IN ('pending','submitted') THEN
     RAISE EXCEPTION 'این جزء پرداخت قبلاً بررسی یا نهایی شده است';
@@ -948,23 +959,39 @@ BEGIN
     RAISE EXCEPTION 'اطلاعات وضعیت چک معتبر نیست';
   END IF;
 
-  SELECT p.* INTO v_part
+  SELECT p.order_id,p.store_id
+  INTO v_part_ref
   FROM public.order_payment_parts AS p
-  WHERE p.id = p_payment_part_id AND p.method = 'cheque'
-  FOR UPDATE;
+  WHERE p.id=p_payment_part_id AND p.method='cheque';
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'جزء پرداخت چک پیدا نشد';
   END IF;
 
+  PERFORM 1 FROM public.orders AS o
+  WHERE o.id=v_part_ref.order_id
+    AND o.store_id=v_part_ref.store_id
+    AND o.order_status<>'cancelled'
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'سفارش لغو شده یا پیدا نشد';
+  END IF;
+
   SELECT s.owner_id INTO v_owner
   FROM public.stores AS s
-  WHERE s.id = v_part.store_id;
+  WHERE s.id=v_part_ref.store_id;
 
   IF v_owner IS DISTINCT FROM v_user THEN
     RAISE EXCEPTION 'این چک متعلق به فروشگاه شما نیست';
   END IF;
-  IF v_part.status <> 'due' THEN
+
+  SELECT p.* INTO v_part
+  FROM public.order_payment_parts AS p
+  WHERE p.id=p_payment_part_id AND p.method='cheque'
+  FOR UPDATE;
+
+  IF NOT FOUND OR v_part.status<>'due' THEN
     RAISE EXCEPTION 'فقط چک تأییدشده و سررسیدنشده قابل تعیین نتیجه است';
   END IF;
 
