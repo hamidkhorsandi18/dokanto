@@ -951,6 +951,7 @@ AS $function$
 DECLARE
   v_user uuid := auth.uid();
   v_part record;
+  v_part_ref record;
   v_owner uuid;
   v_note text := nullif(trim(coalesce(p_review_note,'')), '');
   v_new_payment_status text;
