@@ -109,3 +109,17 @@ Important: do not implement a function that creates the payment parts in separat
 ## Deployment boundary
 
 All implementation work must remain on branch `hamidkhorsandi18-patch-1`. Do not deploy or change `main`/the production site as part of this step. Before any deployment, reconcile the manually applied finance schema with Arianet's migration history and check the current deployment quota.
+
+## نسخه دوم گردش پرداخت ترکیبی (شاخه آزمایشی)
+
+فایل پیاده‌سازی جدید:
+- `arianet/migrations/20261227190000_secure_guest_payment_workflow_v2.sql`
+- `arianet/tests/payment_workflow_v2_test.sql`
+
+این نسخه در شاخه آزمایشی کدنویسی شده و شامل ثبت دقیق مجموع روش‌ها، idempotency سطح درخواست، ثبت رسید در فضای خصوصی، بررسی فروشنده، وضعیت وصول چک، رزرو ۲۴ ساعته اعتبار، جلوگیری از خرید اعتباری با بدهی سررسیدگذشته، دفتر بدهی و تخصیص بازپرداخت به بدهی‌ها است. لغو سفارش، رزرو را آزاد و اسناد اعتبار و بازپرداخت مرتبط را با سند برگشت خنثی می‌کند.
+
+رابط مشتری و فروشنده نیز به توابع جدید متصل شده است. مشاهده رسید فروشنده از طریق Edge Function مالکیت‌سنجی‌شده و لینک موقت انجام می‌شود.
+
+**وضعیت فعال‌سازی:** migration هنوز روی دیتابیس اجرا نشده، Edge Functionهای جدید هنوز deploy نشده‌اند و تست SQL نیز اجرا نشده است. secret موجود پروژه با نام `DOKANTO_STORAGE_SECRET_KEY` در کد جدید به‌عنوان fallback برای `DOKANTO_SERVICE_ROLE_KEY` پشتیبانی شده است. مقدار secret در HTML یا چت قرار نمی‌گیرد.
+
+برای فعال‌سازی باید ابتدا اجرای migrationها روی دیتابیس آزمایشی با تأیید صریح انجام شود؛ سپس Edge Functionها deploy و تست شوند. فایل تست فقط برای اجرای دستی در دیتابیس آزمایشی است و در پایان `ROLLBACK` می‌کند.
