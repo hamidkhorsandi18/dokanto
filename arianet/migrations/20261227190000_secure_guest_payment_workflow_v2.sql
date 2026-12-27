@@ -99,38 +99,49 @@ SECURITY DEFINER
 SET search_path TO 'pg_catalog', 'public'
 AS $function$
 DECLARE
+  v_order_id uuid;
   v_count integer;
+  v_total integer := 0;
 BEGIN
-  WITH expired AS (
-    UPDATE public.store_credit_reservations
-    SET status = 'expired'
-    WHERE status = 'active'
-      AND expires_at <= now()
-    RETURNING payment_part_id, order_id
-  ), parts AS (
-    UPDATE public.order_payment_parts p
-    SET status = 'rejected',
-        review_note = coalesce(p.review_note, 'رزرو اعتبار منقضی شد'),
-        updated_at = now()
-    FROM expired e
-    WHERE p.id = e.payment_part_id
-      AND p.status IN ('pending','submitted')
-    RETURNING p.order_id
-  )
-  SELECT count(*)::integer INTO v_count FROM expired;
+  -- Lock order rows first, then reservations and payment parts, matching
+  -- checkout, seller review and order-cancellation lock order.
+  FOR v_order_id IN
+    SELECT DISTINCT r.order_id
+    FROM public.store_credit_reservations AS r
+    WHERE r.status='active' AND r.expires_at<=now()
+    ORDER BY r.order_id
+  LOOP
+    PERFORM 1 FROM public.orders AS o WHERE o.id=v_order_id FOR UPDATE;
+    IF FOUND THEN
+      WITH expired AS (
+        UPDATE public.store_credit_reservations
+        SET status='expired'
+        WHERE order_id=v_order_id
+          AND status='active'
+          AND expires_at<=now()
+        RETURNING payment_part_id
+      ), parts AS (
+        UPDATE public.order_payment_parts AS p
+        SET status='rejected',
+            review_note=coalesce(p.review_note,'رزرو اعتبار منقضی شد'),
+            updated_at=now()
+        FROM expired AS e
+        WHERE p.id=e.payment_part_id
+          AND p.status IN ('pending','submitted')
+        RETURNING p.id
+      )
+      SELECT count(*)::integer INTO v_count FROM expired;
 
-  UPDATE public.orders o
-  SET payment_status = 'rejected',
-      updated_at = now()
-  WHERE o.id IN (
-    SELECT DISTINCT e.order_id
-    FROM public.store_credit_reservations e
-    WHERE e.status = 'expired'
-      AND e.expires_at <= now()
-  )
-  AND o.payment_status <> 'paid';
+      IF coalesce(v_count,0)>0 THEN
+        UPDATE public.orders
+        SET payment_status='rejected',updated_at=now()
+        WHERE id=v_order_id AND payment_status<>'paid';
+        v_total := v_total+v_count;
+      END IF;
+    END IF;
+  END LOOP;
 
-  RETURN coalesce(v_count, 0);
+  RETURN v_total;
 END;
 $function$;
 
