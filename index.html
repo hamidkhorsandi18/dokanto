@@ -585,6 +585,7 @@ footer strong{color:var(--gold-light)}
   <div class="hero">
     <div class="hero-content">
       <div class="hero-label">تجربه خرید آسان با دکانتو</div>
+      <img id="storeLogo" hidden alt="لوگوی فروشگاه" style="width:76px;height:76px;object-fit:contain;border-radius:16px;margin-bottom:10px;background:#fff;padding:5px">
       <h1 id="storeName">به فروشگاه دکانتو خوش آمدید</h1>
       <p id="storeDescription">محصولات فروشگاه را مشاهده کنید و خریدی آسان داشته باشید.</p>
       <div id="storeContactActions" hidden style="display:flex;gap:9px;flex-wrap:wrap;margin-top:14px">
@@ -927,7 +928,7 @@ async function loadAvailableStores(){
 
   try{
     const url=API+
-      "/rest/v1/public_stores?select=id,name,description,is_active"+
+      "/rest/v1/public_stores?select=id,name,description,logo_url,is_active"+
       "&is_active=eq.true&order=name.asc";
     const response=await fetchWithTimeout(url,{
       headers:{"apikey":API_KEY,"Accept":"application/json","Cache-Control":"no-cache"},
@@ -1027,6 +1028,14 @@ async function loadStore(){
 
     el("storeName").textContent=
       stores[0].name||"فروشگاه دکانتو";
+    const logoUrl=String(stores[0].logo_url||"").trim();
+    if(/^https?:\/\//i.test(logoUrl)){
+      el("storeLogo").src=logoUrl;
+      el("storeLogo").hidden=false;
+    }else{
+      el("storeLogo").hidden=true;
+      el("storeLogo").removeAttribute("src");
+    }
 
     el("storeDescription").textContent=
       stores[0].description||
