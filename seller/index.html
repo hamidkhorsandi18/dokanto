@@ -147,7 +147,7 @@
 <script>
 const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 const KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
-let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],creditBalances=[],editingProductId=null;
+let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],creditBalances=[],creditBalanceReady=false,editingProductId=null;
 const $=id=>document.getElementById(id);
 function headers(extra={}){return {apikey:KEY,Authorization:"Bearer "+(session?.access_token||KEY),"Content-Type":"application/json",...extra}}
 async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{...headers(),...(options.headers||{})}});const t=await r.text();let data;try{data=t?JSON.parse(t):null}catch{data=t}if(!r.ok)throw new Error(data?.message||data?.msg||data?.hint||("خطای سرور: "+r.status));return data}
@@ -186,10 +186,10 @@ async function loadAll(){
       request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),
       request("/rest/v1/orders?select=id,customer_name,customer_phone,total_amount,discount_amount,final_amount,payment_status,order_status,fulfillment_method,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100"),
       request("/rest/v1/order_payment_parts?select=id,order_id,store_id,method,amount,status,created_at,review_note&store_id=eq."+storeId+"&order=created_at.desc"),
-      request("/rest/v1/store_credit_accounts?select=id,customer_name,customer_phone,credit_limit,credit_due_days,is_active,updated_at&store_id=eq."+storeId+"&order=updated_at.desc"),
-      request("/rest/v1/rpc/get_store_credit_balances_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}),
+      request("/rest/v1/store_credit_accounts?select=id,customer_name,customer_phone,credit_limit,credit_due_days,is_active,updated_at&store_id=eq."+storeId+"&order=updated_at.desc").catch(()=>request("/rest/v1/store_credit_accounts?select=id,customer_name,customer_phone,credit_limit,is_active,updated_at&store_id=eq."+storeId+"&order=updated_at.desc").then(rows=>rows.map(row=>({...row,credit_due_days:30}))),
+      request("/rest/v1/rpc/get_store_credit_balances_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>[]),
     ]);
-    products=p||[];orders=o||[];paymentParts=parts||[];creditAccounts=accounts||[];creditBalances=balances||[];
+    products=p||[];orders=o||[];paymentParts=parts||[];creditAccounts=accounts||[];creditBalances=balances||[];creditBalanceReady=Array.isArray(balances)&&balances.length>=0;
     const orderIds=orders.map(x=>x.id);
     const partIds=paymentParts.map(x=>x.id);
     const [items,receipts,chequeRows]=await Promise.all([
@@ -509,8 +509,8 @@ function renderPayments(){
     return '<article class="item"><div class="row"><b>'+escapeHtml(account.customer_name)+'</b><span class="badge '+(account.is_active?"green":"red")+'">'+(account.is_active?"فعال":"غیرفعال")+'</span></div>'+
       '<div>'+escapeHtml(account.customer_phone)+'</div>'+
       '<div>سقف اعتبار: '+money(account.credit_limit)+' · مهلت: '+Number(account.credit_due_days||30)+' روز</div>'+
-      '<div>مانده بدهی: '+money(balance.balance||0)+' · بدهی سررسیدگذشته: '+money(balance.overdue||0)+'</div>'+
-      '<div class="muted">رزرو فعال: '+money(balance.reserved||0)+' · اعتبار قابل استفاده: '+money(balance.available||0)+'</div></article>';
+      (creditBalanceReady?'<div>مانده بدهی: '+money(balance.balance||0)+' · بدهی سررسیدگذشته: '+money(balance.overdue||0)+'</div>'+
+      '<div class="muted">رزرو فعال: '+money(balance.reserved||0)+' · اعتبار قابل استفاده: '+money(balance.available||0)+'</div>':'<div class="muted">گزارش مانده اعتبار پس از فعال‌شدن توابع مالی سرور نمایش داده می‌شود.</div>')+'</article>';
   }).join(""):'حساب اعتباری برای این فروشگاه ثبت نشده است.';
   $("repaymentAccount").innerHTML='<option value="">انتخاب حساب</option>'+creditAccounts.map(a=>'<option value="'+escapeHtml(a.id)+'">'+escapeHtml(a.customer_name)+' · '+escapeHtml(a.customer_phone)+'</option>').join("");
   $("paymentPartsList").querySelectorAll(".review-part-btn").forEach(button=>{
