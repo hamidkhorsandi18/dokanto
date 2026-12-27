@@ -331,6 +331,7 @@ function cancelProductEdit(){
 }
 async function addProduct(e){
   e.preventDefault();$("productMsg").innerHTML="";
+  const wasEditing=!!editingProductId;
   const submit=$("productSubmitButton");
   submit.disabled=true;submit.textContent="در حال ذخیره…";
   try{
@@ -357,7 +358,7 @@ async function addProduct(e){
       });
     }
     cancelProductEdit();
-    message("productMsg",editingProductId?"":"کالا با موفقیت ثبت شد.","ok");
+    message("productMsg",wasEditing?"تغییرات کالا ذخیره شد.":"کالا با موفقیت ثبت شد.","ok");
     await loadAll();showTab("products");
   }catch(error){message("productMsg",error.message)}
   finally{submit.disabled=false;submit.textContent=editingProductId?"ذخیره تغییرات":"ذخیره کالا";}
