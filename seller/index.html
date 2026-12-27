@@ -474,9 +474,13 @@ function renderPayments(){
   const capabilityNotice=$("paymentCapabilityNotice");
   if(capabilityNotice){
     capabilityNotice.textContent=creditBalanceReady
-      ?"توابع امن مالی در دسترس هستند؛ عملیات بررسی فقط برای پرداخت‌های متعلق به همین فروشگاه نمایش داده می‌شود."
-      :"عملیات تأیید و رد مالی موقتاً غیرفعال است؛ تا زمانی که دسترسی توابع امن مالی سرور تأیید نشود، هیچ تغییری در پرداخت ثبت نمی‌شود.";
+      ?"توابع امن مالی در دسترس هستند؛ عملیات بررسی، ساخت حساب اعتباری و ثبت بازپرداخت فعال است."
+      :"عملیات مالی موقتاً غیرفعال است؛ تا تأیید دسترسی توابع امن سرور، بررسی پرداخت، ساخت حساب اعتباری و ثبت بازپرداخت انجام نمی‌شود.";
   }
+  const creditAccountSubmit=$("creditAccountForm")?.querySelector('button[type="submit"]');
+  const creditRepaymentSubmit=$("creditRepaymentForm")?.querySelector('button[type="submit"]');
+  if(creditAccountSubmit)creditAccountSubmit.disabled=!creditBalanceReady;
+  if(creditRepaymentSubmit)creditRepaymentSubmit.disabled=!creditBalanceReady;
   const method={transfer:"کارت‌به‌کارت",cheque:"چک صیادی",store_credit:"اعتبار فروشگاه"};
   const status={pending:"در انتظار بررسی",submitted:"ارسال شده",approved:"تأیید شده",accepted:"تأیید شده و در انتظار وصول",rejected:"رد شده",due:"سررسیدنشده",settled:"تسویه‌شده",cleared:"وصول‌شده",bounced:"برگشت‌خورده",cancelled:"لغوشده"};
   $("paymentPartsList").innerHTML=paymentParts.length?paymentParts.map(part=>{
