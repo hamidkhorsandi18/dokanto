@@ -1746,7 +1746,12 @@ function renderPaymentForm(){
   const available=storeSettings.accepts_cash===true||storeSettings.accepts_cheque===true||storeSettings.accepts_credit===true;
   el("paymentForm").hidden=!available;
   if(!available){
-    el("paymentMessage").innerHTML='<p class="message">روش پرداختی برای این فروشگاه فعال نشده است. برای هماهنگی با فروشنده تماس بگیرید.</p>';
+    const paymentConfigReady=Object.prototype.hasOwnProperty.call(storeSettings,"accepts_cash")||
+      Object.prototype.hasOwnProperty.call(storeSettings,"accepts_cheque")||
+      Object.prototype.hasOwnProperty.call(storeSettings,"accepts_credit");
+    el("paymentMessage").innerHTML=paymentConfigReady
+      ?'<p class="message">فروشگاه هنوز روش پرداختی را فعال نکرده است. برای هماهنگی با فروشنده اقدام کنید.</p>'
+      :'<p class="message">تنظیمات روش‌های پرداخت هنوز از سرور دریافت نشده است؛ پس از فعال‌سازی تنظیمات فروشگاه این بخش قابل استفاده خواهد بود.</p>';
   }else{
     el("paymentMessage").textContent="";
   }
