@@ -929,10 +929,17 @@ async function loadAvailableStores(){
     }
 
     list.innerHTML=stores.map(store=>
-      '<button type="button" class="btn" style="display:block;width:100%;margin:9px 0;text-align:right" onclick="chooseStore(\\''+
-      esc(store.id)+'\\')">'+esc(store.name||"فروشگاه بدون نام")+
+      '<button type="button" class="btn available-store-btn" data-store-id="'+
+      esc(store.id)+'" style="display:block;width:100%;margin:9px 0;text-align:right">'+
+      esc(store.name||"فروشگاه بدون نام")+
       '</button>'
     ).join("");
+
+    list.querySelectorAll(".available-store-btn").forEach(button=>{
+      button.addEventListener("click",()=>{
+        chooseStore(button.dataset.storeId);
+      });
+    });
   }catch(error){
     console.error("Available stores loading error:",error);
     list.innerHTML=
