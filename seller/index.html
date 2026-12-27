@@ -75,6 +75,7 @@
     <button class="gold">ساخت فروشگاه</button><div id="storeMsg"></div>
   </form>
 </section>
+<section id="storeSettingsPanel" class="hidden">
 <div class="item" style="margin-top:14px"><div class="row"><div><b>نمایش تعداد موجودی به مشتری</b><div class="muted">اگر خاموش باشد، تعداد دقیق موجودی در فروشگاه مشتری نمایش داده نمی‌شود؛ کنترل موجودی و رزرو همچنان فعال است.</div></div><label style="display:flex;align-items:center;gap:8px"><input id="showStockToggle" type="checkbox" style="width:auto;margin:0" onchange="saveStockDisplay(this.checked)"> نمایش موجودی</label></div><div id="stockDisplayMsg"></div></div>
 <div class="item">
   <b>روش‌های پرداخت و دریافت</b>
@@ -87,6 +88,7 @@
   <button type="button" class="light" onclick="saveStoreOptions()">ذخیره تنظیمات فروشگاه</button>
   <div id="storeOptionsMsg"></div>
 </div>
+</section>
 </div>
 <div class="grid">
 <div class="stat"><span class="muted">تعداد کالاها</span><b id="productCount">۰</b></div>
@@ -133,10 +135,12 @@ async function loadStores(){
     $("storeInfo").textContent="برای شروع، اطلاعات فروشگاه خود را ثبت کنید.";
     $("storeSetupPanel").classList.remove("hidden");
     $("storeProfilePanel").classList.add("hidden");
+    $("storeSettingsPanel").classList.add("hidden");
     return;
   }
   $("storeSetupPanel").classList.add("hidden");
   $("storeProfilePanel").classList.remove("hidden");
+  $("storeSettingsPanel").classList.remove("hidden");
   const preferred="6d28c532-3cb8-4593-867a-f7629b9e3eb0";
   const previous=storeId;
   $("storeSelect").innerHTML=stores.map(st=>'<option value="'+st.id+'">'+escapeHtml(st.name||"فروشگاه بدون نام")+(st.is_active?"":" (غیرفعال)")+'</option>').join("");
