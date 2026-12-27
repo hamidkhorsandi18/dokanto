@@ -34,14 +34,18 @@ BEGIN
   v_reserve := pg_get_functiondef('public.reserve_guest_cart_item(uuid,uuid,uuid,integer)'::regprocedure);
   v_checkout := pg_get_functiondef('public.create_guest_order_v5(uuid,uuid,text,text,text,jsonb,text,uuid)'::regprocedure);
 
-  IF position('pg_advisory_xact_lock' IN v_reserve) = 0
+  IF position('gc.user_id = v_user_id' IN v_reserve) = 0
+     OR position('gc.user_id = v_user_id' IN v_reserve) > position('pg_advisory_xact_lock' IN v_reserve)
+     OR position('pg_advisory_xact_lock' IN v_reserve) = 0
      OR position('guest_carts' IN v_reserve) = 0
      OR position('cart_reservations' IN v_reserve) = 0
      OR position('products' IN v_reserve) = 0 THEN
     RAISE EXCEPTION 'Reservation function is missing required lock stages';
   END IF;
 
-  IF position('pg_advisory_xact_lock' IN v_checkout) = 0
+  IF position('gc.user_id = auth.uid()' IN v_checkout) = 0
+     OR position('gc.user_id = auth.uid()' IN v_checkout) > position('pg_advisory_xact_lock' IN v_checkout)
+     OR position('pg_advisory_xact_lock' IN v_checkout) = 0
      OR position('ORDER BY ids.product_id' IN v_checkout) = 0
      OR position('FOR UPDATE' IN v_checkout) = 0
      OR position('cart_reservations' IN v_checkout) = 0 THEN
