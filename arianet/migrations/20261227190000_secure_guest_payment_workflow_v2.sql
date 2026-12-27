@@ -136,6 +136,20 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.release_expired_store_credit_reservations() FROM PUBLIC, anon, authenticated;
 
+CREATE OR REPLACE FUNCTION public.expire_guest_credit_reservations_v1()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+BEGIN
+  RETURN public.release_expired_store_credit_reservations();
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.expire_guest_credit_reservations_v1() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.expire_guest_credit_reservations_v1() TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.create_guest_payment_parts_v2(
   p_tracking_token uuid,
   p_phone text,
@@ -320,8 +334,6 @@ BEGIN
   IF v_existing.result IS NOT NULL THEN
     RETURN v_existing.result;
   END IF;
-
-  PERFORM public.release_expired_store_credit_reservations();
 
   IF EXISTS (
     SELECT 1 FROM public.order_payment_parts
@@ -611,7 +623,6 @@ BEGIN
   IF v_user IS NULL THEN
     RAISE EXCEPTION 'ورود فروشنده الزامی است';
   END IF;
-  PERFORM public.release_expired_store_credit_reservations();
   IF p_decision IS NULL OR p_decision NOT IN ('approve','reject') THEN
     RAISE EXCEPTION 'تصمیم بررسی معتبر نیست';
   END IF;
