@@ -587,6 +587,10 @@ footer strong{color:var(--gold-light)}
       <div class="hero-label">تجربه خرید آسان با دکانتو</div>
       <h1 id="storeName">به فروشگاه دکانتو خوش آمدید</h1>
       <p id="storeDescription">محصولات فروشگاه را مشاهده کنید و خریدی آسان داشته باشید.</p>
+      <div id="storeContactActions" hidden style="display:flex;gap:9px;flex-wrap:wrap;margin-top:14px">
+        <a id="storePhoneButton" class="btn" href="#" rel="nofollow">تماس با فروشگاه</a>
+        <a id="storeWhatsappButton" class="btn gold" href="#" target="_blank" rel="noopener noreferrer nofollow">پیام در واتساپ</a>
+      </div>
     </div>
     <div class="hero-decoration">D</div>
   </div>
@@ -1029,7 +1033,7 @@ async function loadStore(){
       "به فروشگاه ما خوش آمدید. برای خرید نیازی به ثبت‌نام ندارید.";
 
     try{
-      const settings=await fetch(API+"/rest/v1/public_store_display_settings?select=show_stock,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup&id=eq."+encodeURIComponent(storeId),{headers:{"apikey":API_KEY}});
+      const settings=await fetch(API+"/rest/v1/public_store_display_settings?select=show_stock,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup,show_phone_button,show_whatsapp_button,ads_enabled,public_phone&id=eq."+encodeURIComponent(storeId),{headers:{"apikey":API_KEY}});
       const rows=await readResponse(settings);
       storeSettings=Array.isArray(rows)&&rows.length?rows[0]:{};
       showStock=storeSettings.show_stock!==false;
@@ -1040,6 +1044,7 @@ async function loadStore(){
       if(delivery)delivery.checked=true;
     }
     updateFulfillmentUI();
+    renderStoreContactActions();
 
     await ensureGuestCart();
     await loadProducts();
@@ -1406,6 +1411,26 @@ function showCheckout(){
   });
 }
 
+function normalizePublicPhone(value){
+  const persian="۰۱۲۳۴۵۶۷۸۹",arabic="٠١٢٣٤٥٦٧٨٩";
+  let digits=String(value||"").replace(/[۰-۹٠-٩]/g,ch=>{
+    const p=persian.indexOf(ch);return p>=0?String(p):String(arabic.indexOf(ch));
+  }).replace(/\D/g,"");
+  if(digits.startsWith("0098"))digits=digits.slice(2);
+  if(digits.startsWith("0"))digits="98"+digits.slice(1);
+  return digits;
+}
+function renderStoreContactActions(){
+  const phone=normalizePublicPhone(storeSettings.public_phone);
+  const showPhone=storeSettings.show_phone_button===true&&!!phone;
+  const showWhatsapp=storeSettings.show_whatsapp_button===true&&!!phone;
+  const phoneButton=el("storePhoneButton"),whatsappButton=el("storeWhatsappButton");
+  phoneButton.hidden=!showPhone;
+  whatsappButton.hidden=!showWhatsapp;
+  if(showPhone)phoneButton.href="tel:+"+phone;
+  if(showWhatsapp)whatsappButton.href="https://wa.me/"+phone;
+  el("storeContactActions").hidden=!(showPhone||showWhatsapp);
+}
 function updateFulfillmentUI(){
   const selected=document.querySelector('input[name="fulfillmentMethod"]:checked');
   const pickup=selected?.value==="store_pickup";
