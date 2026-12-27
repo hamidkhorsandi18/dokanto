@@ -189,13 +189,13 @@ BEGIN
   IF (auth.jwt() -> 'app_metadata' ->> 'dokanto_role') IS DISTINCT FROM 'platform_admin' THEN
     RAISE EXCEPTION 'اجازه دسترسی مدیریت دکانتو را ندارید';
   END IF;
-  UPDATE public.store_subscriptions
-  SET status = 'expired'
-  WHERE status = 'active' AND ends_at <= now();
-
   RETURN QUERY
   SELECT x.id, x.store_id, s.name, x.plan_code, x.amount,
-         x.starts_at, x.ends_at, x.status, x.notes, x.created_at
+         x.starts_at, x.ends_at,
+         CASE WHEN x.status = 'active' AND x.ends_at <= now() THEN 'expired'
+              WHEN x.status = 'active' AND x.starts_at > now() THEN 'pending'
+              ELSE x.status END,
+         x.notes, x.created_at
   FROM public.store_subscriptions AS x
   JOIN public.stores AS s ON s.id = x.store_id
   ORDER BY x.created_at DESC;
@@ -225,8 +225,8 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.stores WHERE id = p_store_id) THEN
     RAISE EXCEPTION 'فروشگاه پیدا نشد';
   END IF;
-  IF p_plan_code NOT IN ('annual_basic','annual_plus')
-     OR p_amount IS NULL OR p_amount < 0 OR p_amount <> trunc(p_amount)
+  IF p_plan_code IS NULL OR p_plan_code NOT IN ('annual_basic','annual_plus')
+     OR p_status IS NULL OR p_amount IS NULL OR p_amount < 0 OR p_amount <> trunc(p_amount)
      OR p_starts_at IS NULL OR p_ends_at IS NULL OR p_ends_at <= p_starts_at
      OR p_status NOT IN ('pending','active','expired','cancelled') THEN
     RAISE EXCEPTION 'اطلاعات اشتراک معتبر نیست';
@@ -261,10 +261,6 @@ BEGIN
     RAISE EXCEPTION 'اجازه دسترسی مدیریت دکانتو را ندارید';
   END IF;
 
-  UPDATE public.store_subscriptions
-  SET status = 'expired'
-  WHERE status = 'active' AND ends_at <= now();
-
   SELECT jsonb_build_object(
     'stores_total', (SELECT count(*) FROM public.stores),
     'stores_active', (SELECT count(*) FROM public.stores WHERE is_active IS TRUE),
@@ -272,8 +268,8 @@ BEGIN
     'orders_total', (SELECT count(*) FROM public.orders),
     'orders_pending', (SELECT count(*) FROM public.orders WHERE order_status = 'pending'),
     'paid_revenue', (SELECT coalesce(sum(final_amount),0) FROM public.orders WHERE payment_status = 'paid'),
-    'subscriptions_active', (SELECT count(*) FROM public.store_subscriptions WHERE status = 'active' AND ends_at > now()),
-    'subscriptions_expired', (SELECT count(*) FROM public.store_subscriptions WHERE status = 'expired')
+    'subscriptions_active', (SELECT count(*) FROM public.store_subscriptions WHERE status = 'active' AND starts_at <= now() AND ends_at > now()),
+    'subscriptions_expired', (SELECT count(*) FROM public.store_subscriptions WHERE status = 'expired' OR (status = 'active' AND ends_at <= now()))
   ) INTO v_result;
   RETURN v_result;
 END;
