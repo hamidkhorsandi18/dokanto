@@ -58,6 +58,7 @@
           <label>عنوان تبلیغ</label><input id="adTitle" maxlength="140" required>
           <label>متن تبلیغ</label><input id="adBody">
           <label>نشانی تصویر تبلیغ</label><input id="adImage" type="url" placeholder="https://...">
+          <label>یا انتخاب تصویر از گالری / دوربین</label><input id="adImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
           <div class="grid">
             <div><label>شروع نمایش</label><input id="adStarts" type="datetime-local" required></div>
             <div><label>پایان نمایش</label><input id="adEnds" type="datetime-local" required></div>
@@ -169,10 +170,32 @@ function resetAdForm(){
   $("adForm").reset();$("adId").value="";
   $("adStoreChoices").querySelectorAll("[data-ad-store]").forEach(x=>x.checked=false);
 }
+async function uploadAdImage(file){
+  if(!adminUser?.id||!session?.access_token)throw new Error("نشست امن مدیر پیدا نشد؛ دوباره وارد شوید.");
+  const allowed={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"};
+  const ext=allowed[file.type];
+  if(!ext)throw new Error("فرمت تصویر باید JPG، PNG، WEBP یا GIF باشد.");
+  if(file.size<1||file.size>10*1024*1024)throw new Error("حجم تصویر تبلیغ باید کمتر از ۱۰ مگابایت باشد.");
+  const path=adminUser.id+"/platform-ads/"+crypto.randomUUID()+"."+ext;
+  const encoded=path.split("/").map(encodeURIComponent).join("/");
+  const response=await fetch(API+"/storage/v1/object/dokanto-products/"+encoded,{
+    method:"POST",
+    headers:{apikey:KEY,Authorization:"Bearer "+session.access_token,"Content-Type":file.type,"x-upsert":"false"},
+    body:file
+  });
+  const raw=await response.text();
+  if(!response.ok){
+    let detail=raw;try{const j=JSON.parse(raw);detail=j.message||j.error||j.msg||raw}catch{}
+    throw new Error("بارگذاری تصویر تبلیغ ناموفق بود: "+detail);
+  }
+  return API+"/storage/v1/object/public/dokanto-products/"+encoded;
+}
 async function saveAd(e){
   e.preventDefault();const button=$("adForm").querySelector('button[type="submit"]');button.disabled=true;
   try{
-    const values={p_ad_id:$("adId").value||null,p_title:$("adTitle").value.trim(),p_body:$("adBody").value.trim()||null,p_image_url:$("adImage").value.trim()||null,p_starts_at:toIso("adStarts"),p_ends_at:toIso("adEnds"),p_is_active:$("adActive").checked,p_store_ids:[...$("adStoreChoices").querySelectorAll("[data-ad-store]:checked")].map(x=>x.dataset.adStore)};
+    const imageFile=$("adImageFile").files?.[0];
+    const imageUrl=imageFile?await uploadAdImage(imageFile):($("adImage").value.trim()||null);
+    const values={p_ad_id:$("adId").value||null,p_title:$("adTitle").value.trim(),p_body:$("adBody").value.trim()||null,p_image_url:imageUrl,p_starts_at:toIso("adStarts"),p_ends_at:toIso("adEnds"),p_is_active:$("adActive").checked,p_store_ids:[...$("adStoreChoices").querySelectorAll("[data-ad-store]:checked")].map(x=>x.dataset.adStore)};
     if(new Date(values.p_ends_at)<=new Date(values.p_starts_at))throw new Error("پایان تبلیغ باید بعد از شروع آن باشد.");
     await request("/rest/v1/rpc/management_save_ad",{method:"POST",body:JSON.stringify(values)});
     msg("adMsg","تبلیغ ذخیره شد.","ok");resetAdForm();await loadPlatformModules();
