@@ -109,6 +109,28 @@
   <h3>اجزای پرداخت سفارش‌ها</h3><div id="paymentPartsList" class="muted">در حال دریافت…</div>
   <h3>چک‌های صیادی</h3><div id="chequesList" class="muted">در حال دریافت…</div>
   <h3>حساب‌های اعتباری مشتریان</h3><div id="creditAccountsList" class="muted">در حال دریافت…</div>
+  <section class="item">
+    <h3>ایجاد یا ویرایش حساب اعتباری مشتری</h3>
+    <form id="creditAccountForm">
+      <label>نام مشتری</label><input id="creditCustomerName" required maxlength="120">
+      <label>شماره موبایل</label><input id="creditCustomerPhone" required inputmode="tel">
+      <div class="formgrid">
+        <div><label>سقف اعتبار (تومان)</label><input id="creditLimit" type="number" min="0" step="1" required></div>
+        <div><label>مهلت پرداخت (روز)</label><input id="creditDueDays" type="number" min="1" max="365" step="1" value="30" required></div>
+      </div>
+      <label><input id="creditAccountActive" type="checkbox" style="width:auto"> حساب اعتباری فعال باشد</label>
+      <button type="submit" class="light">ذخیره حساب اعتباری</button><div id="creditAccountMsg"></div>
+    </form>
+  </section>
+  <section class="item">
+    <h3>ثبت بازپرداخت مشتری</h3>
+    <form id="creditRepaymentForm">
+      <label>حساب مشتری</label><select id="repaymentAccount" required><option value="">انتخاب حساب</option></select>
+      <label>مبلغ دریافتی (تومان)</label><input id="repaymentAmount" type="number" min="1" step="1" required>
+      <label>توضیح (اختیاری)</label><input id="repaymentNote" maxlength="250">
+      <button type="submit" class="light">ثبت بازپرداخت</button><div id="repaymentMsg"></div>
+    </form>
+  </section>
 </section>
 <section id="addTab" class="panel hidden"><h2>افزودن کالای جدید</h2><form id="productForm">
 <div class="formgrid"><div><label>نام کالا</label><input id="pName" required maxlength="120"></div><div><label>قیمت (تومان)</label><input id="pPrice" type="number" min="1" required></div><div><label>موجودی</label><input id="pStock" type="number" min="0" value="0" required></div><div><label>درصد تخفیف (اختیاری)</label><input id="pDiscount" type="number" min="0" max="100" value="0"></div></div>
@@ -125,7 +147,7 @@
 <script>
 const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 const KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
-let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],editingProductId=null;
+let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],creditBalances=[],editingProductId=null;
 const $=id=>document.getElementById(id);
 function headers(extra={}){return {apikey:KEY,Authorization:"Bearer "+(session?.access_token||KEY),"Content-Type":"application/json",...extra}}
 async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{...headers(),...(options.headers||{})}});const t=await r.text();let data;try{data=t?JSON.parse(t):null}catch{data=t}if(!r.ok)throw new Error(data?.message||data?.msg||data?.hint||("خطای سرور: "+r.status));return data}
