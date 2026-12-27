@@ -545,8 +545,65 @@ async function setChequeStatus(id,status){
   }catch(error){message("paymentActionMsg",error.message)}
 }
 
+function creditRepaymentRequestId(accountId,amount,note){
+  const key="dokanto_credit_repayment_"+accountId;
+  const fingerprint=String(amount)+"|"+String(note||"");
+  try{
+    const saved=JSON.parse(localStorage.getItem(key)||"null");
+    if(saved&&saved.fingerprint===fingerprint&&saved.id)return saved.id;
+  }catch(e){}
+  const id=crypto.randomUUID();
+  try{localStorage.setItem(key,JSON.stringify({fingerprint,id}))}catch(e){}
+  return id;
+}
+async function saveCreditAccount(e){
+  e.preventDefault();$("creditAccountMsg").innerHTML="";
+  const button=$("creditAccountForm").querySelector("button");
+  button.disabled=true;button.textContent="در حال ذخیره…";
+  try{
+    const result=await request("/rest/v1/rpc/upsert_store_credit_account_v1",{
+      method:"POST",
+      body:JSON.stringify({
+        p_store_id:storeId,
+        p_customer_name:$("creditCustomerName").value.trim(),
+        p_customer_phone:$("creditCustomerPhone").value.trim(),
+        p_credit_limit:Number($("creditLimit").value),
+        p_credit_due_days:Number($("creditDueDays").value),
+        p_is_active:$("creditAccountActive").checked
+      })
+    });
+    message("creditAccountMsg","حساب اعتباری ذخیره شد.","ok");
+    $("creditAccountForm").reset();$("creditDueDays").value=30;
+    await loadAll();
+  }catch(error){message("creditAccountMsg",error.message)}
+  finally{button.disabled=false;button.textContent="ذخیره حساب اعتباری"}
+}
+async function recordCreditRepayment(e){
+  e.preventDefault();$("repaymentMsg").innerHTML="";
+  const accountId=$("repaymentAccount").value;
+  const amount=Number($("repaymentAmount").value);
+  const note=$("repaymentNote").value.trim()||null;
+  if(!accountId||!Number.isSafeInteger(amount)||amount<=0){
+    message("repaymentMsg","حساب و مبلغ صحیح را وارد کنید.");return;
+  }
+  const button=$("creditRepaymentForm").querySelector("button");
+  button.disabled=true;button.textContent="در حال ثبت…";
+  try{
+    const requestId=creditRepaymentRequestId(accountId,amount,note);
+    await request("/rest/v1/rpc/record_store_credit_repayment_v1",{
+      method:"POST",
+      body:JSON.stringify({p_account_id:accountId,p_amount:amount,p_request_id:requestId,p_note:note})
+    });
+    message("repaymentMsg","بازپرداخت با موفقیت در دفتر اعتبار ثبت شد.","ok");
+    $("repaymentAmount").value="";$("repaymentNote").value="";
+    await loadAll();
+  }catch(error){message("repaymentMsg",error.message)}
+  finally{button.disabled=false;button.textContent="ثبت بازپرداخت"}
+}
 function showTab(tab){["products","orders","payments","add"].forEach(x=>$(x+"Tab").classList.toggle("hidden",x!==tab));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab))}
-$("orderSearch").addEventListener("input",renderOrders);$("loginForm").addEventListener("submit",login);
+$("orderSearch").addEventListener("input",renderOrders);
+$("creditAccountForm").addEventListener("submit",saveCreditAccount);
+$("creditRepaymentForm").addEventListener("submit",recordCreditRepayment);$("loginForm").addEventListener("submit",login);
 $("productForm").addEventListener("submit",addProduct);
 $("storeForm").addEventListener("submit",createStore);
 $("storeProfileForm").addEventListener("submit",saveStoreProfile);
