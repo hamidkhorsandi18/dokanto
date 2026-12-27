@@ -469,3 +469,158 @@ GRANT EXECUTE ON FUNCTION public.seller_get_sales_report_v1(uuid,integer) TO aut
 GRANT EXECUTE ON FUNCTION public.seller_get_finance_capabilities_v1(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.seller_get_store_subscription_v1(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.management_get_overview() TO authenticated;
+
+
+-- Order-linked guest complaints, verified by tracking token and the order phone.
+CREATE TABLE IF NOT EXISTS public.store_complaints (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id uuid NOT NULL REFERENCES public.stores(id) ON DELETE CASCADE,
+  order_id uuid NOT NULL REFERENCES public.orders(id) ON DELETE CASCADE,
+  customer_name text NOT NULL,
+  customer_phone text NOT NULL,
+  message text NOT NULL CHECK (length(trim(message)) BETWEEN 10 AND 2000),
+  request_id uuid NOT NULL UNIQUE,
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','in_review','resolved','rejected')),
+  admin_note text,
+  handled_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS store_complaints_store_status_idx
+  ON public.store_complaints (store_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS store_complaints_order_idx
+  ON public.store_complaints (order_id, created_at DESC);
+
+ALTER TABLE public.store_complaints ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.store_complaints FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.submit_guest_order_complaint_v1(
+  p_tracking_token uuid,
+  p_customer_phone text,
+  p_message text,
+  p_request_id uuid
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public', 'auth'
+AS $function$
+DECLARE
+  v_order record;
+  v_existing record;
+  v_id uuid;
+  v_recent_count integer;
+BEGIN
+  IF p_tracking_token IS NULL OR p_request_id IS NULL
+     OR length(trim(coalesce(p_message,''))) < 10
+     OR length(trim(coalesce(p_message,''))) > 2000
+     OR length(public.normalize_iran_phone(p_customer_phone)) < 10 THEN
+    RAISE EXCEPTION 'اطلاعات ثبت شکایت معتبر نیست';
+  END IF;
+
+  SELECT o.id, o.store_id, o.customer_name, o.customer_phone
+  INTO v_order
+  FROM public.orders AS o
+  WHERE o.tracking_token = p_tracking_token;
+
+  IF NOT FOUND
+     OR public.normalize_iran_phone(v_order.customer_phone)
+        IS DISTINCT FROM public.normalize_iran_phone(p_customer_phone) THEN
+    RAISE EXCEPTION 'سفارش با این کد رهگیری و شماره موبایل پیدا نشد';
+  END IF;
+
+  SELECT c.id, c.order_id, c.message
+  INTO v_existing
+  FROM public.store_complaints AS c
+  WHERE c.request_id = p_request_id;
+
+  IF FOUND THEN
+    IF v_existing.order_id IS DISTINCT FROM v_order.id
+       OR v_existing.message IS DISTINCT FROM trim(p_message) THEN
+      RAISE EXCEPTION 'شناسه درخواست قبلاً برای اطلاعات دیگری استفاده شده است';
+    END IF;
+    RETURN v_existing.id;
+  END IF;
+
+  SELECT count(*) INTO v_recent_count
+  FROM public.store_complaints AS c
+  WHERE c.order_id = v_order.id
+    AND c.created_at >= now() - interval '30 days';
+
+  IF v_recent_count >= 3 THEN
+    RAISE EXCEPTION 'برای این سفارش در ۳۰ روز گذشته بیش از حد مجاز شکایت ثبت شده است';
+  END IF;
+
+  INSERT INTO public.store_complaints
+    (store_id, order_id, customer_name, customer_phone, message, request_id)
+  VALUES
+    (v_order.store_id, v_order.id, v_order.customer_name,
+     public.normalize_iran_phone(v_order.customer_phone), trim(p_message), p_request_id)
+  RETURNING id INTO v_id;
+  RETURN v_id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.management_list_complaints()
+RETURNS TABLE (
+  id uuid, store_id uuid, store_name text, order_id uuid,
+  customer_name text, customer_phone text, message text,
+  status text, admin_note text, created_at timestamptz, updated_at timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public', 'auth'
+AS $function$
+BEGIN
+  IF (auth.jwt() -> 'app_metadata' ->> 'dokanto_role') IS DISTINCT FROM 'platform_admin' THEN
+    RAISE EXCEPTION 'اجازه دسترسی مدیریت دکانتو را ندارید';
+  END IF;
+  RETURN QUERY
+  SELECT c.id, c.store_id, s.name, c.order_id, c.customer_name,
+         c.customer_phone, c.message, c.status, c.admin_note, c.created_at, c.updated_at
+  FROM public.store_complaints AS c
+  JOIN public.stores AS s ON s.id = c.store_id
+  ORDER BY c.created_at DESC
+  LIMIT 500;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.management_set_complaint_status(
+  p_complaint_id uuid,
+  p_status text,
+  p_admin_note text
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public', 'auth'
+AS $function$
+BEGIN
+  IF (auth.jwt() -> 'app_metadata' ->> 'dokanto_role') IS DISTINCT FROM 'platform_admin' THEN
+    RAISE EXCEPTION 'اجازه دسترسی مدیریت دکانتو را ندارید';
+  END IF;
+  IF p_complaint_id IS NULL OR p_status IS NULL
+     OR p_status NOT IN ('open','in_review','resolved','rejected')
+     OR length(coalesce(trim(p_admin_note),'')) > 1000 THEN
+    RAISE EXCEPTION 'وضعیت یا یادداشت شکایت معتبر نیست';
+  END IF;
+  UPDATE public.store_complaints
+  SET status = p_status,
+      admin_note = nullif(trim(p_admin_note),''),
+      handled_by = auth.uid(),
+      updated_at = now()
+  WHERE id = p_complaint_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'شکایت پیدا نشد';
+  END IF;
+  RETURN true;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.submit_guest_order_complaint_v1(uuid,text,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.submit_guest_order_complaint_v1(uuid,text,text,uuid) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.management_list_complaints() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.management_set_complaint_status(uuid,text,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.management_list_complaints() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.management_set_complaint_status(uuid,text,text) TO authenticated;
