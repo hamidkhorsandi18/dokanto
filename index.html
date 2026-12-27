@@ -620,12 +620,6 @@ footer strong{color:var(--gold-light)}
 </section>
 
 <main class="container">
-  <section id="storeSelection" class="panel" hidden>
-    <h2>انتخاب فروشگاه برای آزمایش</h2>
-    <p style="font-size:12px;color:#788394">یکی از فروشگاه‌های فعال را انتخاب کنید تا محصولات همان فروشگاه نمایش داده شود.</p>
-    <div id="availableStores" class="message">در حال دریافت فهرست فروشگاه‌ها...</div>
-  </section>
-
   <section id="storeAds" class="store-ads" aria-label="تبلیغات فروشگاه" hidden></section>
   <section id="marketplacePanel" class="marketplace-panel" hidden>
     <h2>سایر فروشگاه‌های دکانتو</h2>
@@ -1008,61 +1002,6 @@ async function rpc(name,body){
     response=await send();
   }
   return await readResponse(response);
-}
-
-/* انتخاب فروشگاه هنگام باز شدن لینک بدون شناسه */
-async function loadAvailableStores(){
-  const list=el("availableStores");
-  el("storeSelection").hidden=false;
-  el("products").innerHTML=
-    '<div class="message">ابتدا یک فروشگاه را انتخاب کنید.</div>';
-  list.innerHTML='<div class="message">در حال دریافت فهرست فروشگاه‌ها...</div>';
-
-  try{
-    const url=API+
-      "/rest/v1/public_stores?select=id,name,description,logo_url,is_active"+
-      "&is_active=eq.true&order=name.asc";
-    const response=await fetchWithTimeout(url,{
-      headers:{"apikey":API_KEY,"Accept":"application/json","Cache-Control":"no-cache"},
-      cache:"no-store"
-    },12000);
-    const stores=await readResponse(response);
-
-    if(!Array.isArray(stores)){
-      throw new Error("پاسخ فهرست فروشگاه‌ها از سرور معتبر نیست.");
-    }
-    if(!stores.length){
-      list.innerHTML=
-        '<div class="message">در حال حاضر فروشگاه فعالی برای نمایش عمومی وجود ندارد.</div>';
-      return;
-    }
-
-    list.innerHTML=stores.map(store=>
-      '<button type="button" class="btn available-store-btn" data-store-id="'+
-      esc(store.id)+'" style="display:block;width:100%;margin:9px 0;text-align:right">'+
-      esc(store.name||"فروشگاه بدون نام")+
-      '</button>'
-    ).join("");
-
-    list.querySelectorAll(".available-store-btn").forEach(button=>{
-      button.addEventListener("click",()=>{
-        chooseStore(button.dataset.storeId);
-      });
-    });
-  }catch(error){
-    console.error("Available stores loading error:",error);
-    list.innerHTML=
-      '<div class="error">دریافت فهرست فروشگاه‌ها ناموفق بود:<br>'+
-      esc(error.message)+
-      '<button type="button" class="btn" style="display:block;width:100%;margin-top:12px" onclick="loadAvailableStores()">تلاش دوباره</button></div>';
-  }
-}
-
-function chooseStore(id){
-  if(!id)return;
-  const next=new URL(window.location.href);
-  next.searchParams.set("store_id",id);
-  window.location.href=next.toString();
 }
 
 /* مدیریت سبد خرید */
@@ -2302,14 +2241,15 @@ el("complaintMessage").addEventListener("input",()=>{complaintRequestId=null;});
 
 /* شروع برنامه */
 
-// اگر شناسه فروشگاه در لینک نبود، فهرست فروشگاه‌های فعال نمایش داده می‌شود.
+// فروشگاه فقط از شناسه موجود در لینک اختصاصی بارگذاری می‌شود.
 loadCart();
 el("cartCount").textContent=price(countCart());
 if(storeId){
-  el("storeSelection").hidden=true;
   loadStore();
 }else{
-  loadAvailableStores();
+  el("storeName").textContent="به دکانتو خوش آمدید";
+  el("storeDescription").textContent="برای مشاهده محصولات، از لینک اختصاصی فروشگاه وارد شوید.";
+  el("products").innerHTML='<div class="message">شناسه فروشگاه در لینک وجود ندارد. لطفاً لینک اختصاصی فروشگاه را باز کنید.</div>';
 }
 </script>
 </body>
