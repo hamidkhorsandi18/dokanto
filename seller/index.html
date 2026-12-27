@@ -541,13 +541,17 @@ async function reviewPaymentPart(id,decision){
   const note=prompt(decision==="approve"?"توضیح تأیید (اختیاری)":"دلیل رد (اختیاری)","") ;
   if(note===null)return;
   try{
+    await request("/rest/v1/rpc/expire_guest_credit_reservations_v1",{method:"POST",body:"{}"});
     await request("/rest/v1/rpc/review_order_payment_part_v1",{
       method:"POST",
       body:JSON.stringify({p_payment_part_id:id,p_decision:decision,p_review_note:note.trim()||null})
     });
     message("paymentActionMsg","بررسی جزء پرداخت ثبت شد.","ok");
     await loadAll();
-  }catch(error){message("paymentActionMsg",error.message)}
+  }catch(error){
+    await loadAll().catch(()=>{});
+    message("paymentActionMsg",error.message);
+  }
 }
 async function setChequeStatus(id,status){
   const note=prompt(status==="cleared"?"توضیح وصول چک (اختیاری)":"توضیح برگشت چک (اختیاری)","") ;
