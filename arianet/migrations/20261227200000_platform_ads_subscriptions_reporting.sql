@@ -184,9 +184,18 @@ BEGIN
     RAISE EXCEPTION 'اجازه دسترسی مدیریت دکانتو را ندارید';
   END IF;
   IF nullif(trim(p_title), '') IS NULL OR length(trim(p_title)) > 140
+     OR length(coalesce(trim(p_body), '')) > 2000
+     OR length(coalesce(trim(p_image_url), '')) > 2048
+     OR (nullif(trim(p_image_url), '') IS NOT NULL AND trim(p_image_url) !~* '^https?://')
      OR p_starts_at IS NULL OR p_ends_at IS NULL OR p_ends_at <= p_starts_at
      OR p_is_active IS NULL THEN
     RAISE EXCEPTION 'اطلاعات تبلیغ معتبر نیست';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM unnest(coalesce(p_store_ids, '{}'::uuid[])) AS selected_store
+    WHERE selected_store IS NULL
+  ) THEN
+    RAISE EXCEPTION 'فهرست فروشگاه‌های تبلیغ معتبر نیست';
   END IF;
 
   SELECT count(DISTINCT z) INTO v_requested
