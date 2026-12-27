@@ -1037,7 +1037,15 @@ async function loadStore(){
       const rows=await readResponse(settings);
       storeSettings=Array.isArray(rows)&&rows.length?rows[0]:{};
       showStock=storeSettings.show_stock!==false;
-    }catch(e){storeSettings={};showStock=true;}
+    }catch(e){
+      // Backward-compatible fallback until the additive checkout-settings migration is applied.
+      try{
+        const legacy=await fetch(API+"/rest/v1/public_store_display_settings?select=show_stock&id=eq."+encodeURIComponent(storeId),{headers:{"apikey":API_KEY}});
+        const legacyRows=await readResponse(legacy);
+        storeSettings=Array.isArray(legacyRows)&&legacyRows.length?legacyRows[0]:{};
+        showStock=storeSettings.show_stock!==false;
+      }catch(legacyError){storeSettings={};showStock=true;}
+    }
     el("pickupOptionLabel").hidden=storeSettings.accepts_store_pickup!==true;
     if(storeSettings.accepts_store_pickup!==true){
       const delivery=el("fulfillmentOptions").querySelector('input[value="delivery"]');
