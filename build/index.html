@@ -893,7 +893,12 @@ function price(v){
 function finalPrice(p){
   const a=Number(p.price||0);
   const b=Number(p.discount_price||0);
-  return b>0&&b<a?b:a;
+  const percent=Number(p.discount_percent||0);
+  if(b>0&&b<a)return b;
+  if(percent>0&&percent<=100){
+    return Math.round(a*(1-percent/100)*100)/100;
+  }
+  return a;
 }
 
 function headers(){
@@ -1292,11 +1297,11 @@ function showProducts(list){
   el("products").innerHTML=list.map(p=>{
     const stock=Math.max(0,Number(p.stock||0));
     const old=Number(p.price||0);
-    const discounted=Number(p.discount_price||0);
-    const has=discounted>0&&discounted<old;
+    const actualPrice=finalPrice(p);
+    const has=actualPrice<old;
 
-    const discountPercent=has
-      ?Math.round((old-discounted)/old*100)
+    const discountPercent=has&&old>0
+      ?Math.round((old-actualPrice)/old*100)
       :0;
 
     const img=/^https?:\/\//i.test(p.image_url||"")
@@ -1363,11 +1368,7 @@ function showFilteredProducts(){
   );
 
   if(activeFilter==="discount"){
-    list=list.filter(p=>{
-      const old=Number(p.price||0);
-      const d=Number(p.discount_price||0);
-      return d>0&&d<old;
-    });
+    list=list.filter(p=>finalPrice(p)<Number(p.price||0));
   }
 
   if(activeFilter==="available"){
