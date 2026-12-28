@@ -2,8 +2,6 @@
 -- Review before execution in the Arianet SQL Editor.
 -- This does not change payment/order rows or weaken existing RLS policies.
 
-BEGIN;
-
 -- The existing owner-only RLS policy remains responsible for limiting rows
 -- to the authenticated owner of the selected store.
 GRANT SELECT ON TABLE public.store_credit_accounts TO authenticated;
