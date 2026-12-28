@@ -654,19 +654,6 @@ footer strong{color:var(--gold-light)}
     <h2>سبد خرید شما</h2>
     <div id="cartItems" class="message">سبد خرید خالی است.</div>
     <div class="cart-total">جمع کل: <span id="cartTotal">۰</span> تومان</div>
-      <div id="checkoutPaymentOptions" class="item" style="margin:12px 0">
-        <label style="display:block;font-weight:bold;margin-bottom:8px">روش پرداخت (انتخاب حداقل یک روش الزامی است)</label>
-        <label id="checkoutTransferWrap" style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal">
-          <input id="checkoutPayTransfer" type="checkbox" style="width:auto"> کارت‌به‌کارت و ارسال رسید
-        </label>
-        <label id="checkoutChequeWrap" style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal">
-          <input id="checkoutPayCheque" type="checkbox" style="width:auto"> چک صیادی
-        </label>
-        <label id="checkoutCreditWrap" style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal">
-          <input id="checkoutPayCredit" type="checkbox" style="width:auto"> اعتبار فروشگاه
-        </label>
-        <p id="checkoutPaymentMessage" class="muted" style="font-size:12px;margin-top:8px"></p>
-      </div>
     <button class="btn gold" onclick="showCheckout()">ادامه و ثبت سفارش</button>
   </section>
 
@@ -692,35 +679,7 @@ footer strong{color:var(--gold-light)}
       </div>
       <label>کد تخفیف (اختیاری)</label>
       <input id="discountCode" maxlength="80">
-      <div id="preOrderPaymentFields" class="item" style="margin:14px 0">
-        <h3>جزئیات روش‌های پرداخت</h3>
-        <p class="muted">سفارش فقط همراه با ثبت موفق تمام اجزای پرداخت ایجاد می‌شود. مجموع مبالغ باید با مبلغ نهایی سفارش برابر باشد.</p>
-        <div id="preTransferOption" hidden>
-          <label><input id="prePayTransferToggle" type="checkbox"> کارت‌به‌کارت و ارسال رسید</label>
-          <div id="preTransferFields" hidden>
-            <label>مبلغ کارت‌به‌کارت (تومان)</label><input id="prePayTransferAmount" type="number" min="1" step="1">
-            <label>تصویر رسید (حداکثر ۵ مگابایت)</label><input id="prePayTransferReceipt" type="file" accept="image/jpeg,image/png,image/webp">
-          </div>
-        </div>
-        <div id="preChequeOption" hidden>
-          <label><input id="prePayChequeToggle" type="checkbox"> چک صیادی</label>
-          <div id="preChequeFields" hidden>
-            <label>مبلغ چک (تومان)</label><input id="prePayChequeAmount" type="number" min="1" step="1">
-            <label>شناسه صیادی</label><input id="prePayChequeSayad" maxlength="64">
-            <label>تاریخ سررسید</label><input id="prePayChequeDue" type="date">
-            <label>نام صادرکننده (اختیاری)</label><input id="prePayChequeIssuer" maxlength="120">
-          </div>
-        </div>
-        <div id="preCreditOption" hidden>
-          <label><input id="prePayCreditToggle" type="checkbox"> اعتبار فروشگاه</label>
-          <div id="preCreditFields" hidden>
-            <label>مبلغ اعتبار (تومان)</label><input id="prePayCreditAmount" type="number" min="1" step="1">
-            <p class="muted">استفاده از اعتبار پس از تأیید فروشنده انجام می‌شود.</p>
-          </div>
-        </div>
-        <div id="preOrderPaymentMessage"></div>
-      </div>
-      <button class="btn gold" id="submitOrder" type="submit">ثبت سفارش و روش‌های پرداخت</button>
+      <button class="btn gold" id="submitOrder" type="submit">ثبت سفارش</button>
       <div id="checkoutMessage"></div>
     </form>
   </section>
@@ -1589,16 +1548,9 @@ function showCheckout(){
     return;
   }
 
-  if(!getSelectedCheckoutPaymentMethods().length){
-    el("checkoutPaymentMessage").textContent="برای ادامه، ابتدا حداقل یک روش پرداخت را انتخاب کنید.";
-    el("checkoutPaymentOptions").scrollIntoView({behavior:"smooth",block:"center"});
-    return;
-  }
-
   el("cartPanel").hidden=true;
   el("trackingPanel").hidden=true;
   el("checkoutPanel").hidden=false;
-  renderPreOrderPaymentFields();
 
   el("checkoutPanel").scrollIntoView({
     behavior:"smooth",
@@ -1627,72 +1579,14 @@ function renderStoreContactActions(){
   el("storeContactActions").hidden=!(showPhone||showWhatsapp);
 }
 function renderCheckoutPaymentOptions(){
-  const methods=[
-    ["transfer","checkoutTransferWrap","accepts_cash"],
-    ["cheque","checkoutChequeWrap","accepts_cheque"],
-    ["store_credit","checkoutCreditWrap","accepts_credit"]
-  ];
-  let available=0;
-  methods.forEach(([,wrap,setting])=>{
-    const enabled=storeSettings[setting]===true;
-    el(wrap).hidden=!enabled;
-    if(enabled)available++;
-  });
-  const host=el("checkoutPaymentMessage");
-  host.textContent=available
-    ? "پیش از ثبت سفارش، یک یا چند روش پرداخت را انتخاب کنید. جزئیات و مبلغ هر روش در مرحله بعد تکمیل می‌شود."
-    : "فروشگاه هنوز هیچ روش پرداختی را فعال نکرده است؛ در حال حاضر امکان ثبت سفارش وجود ندارد.";
-  el("checkoutPaymentOptions").dataset.available=String(available);
+  const available=storeSettings.accepts_cash===true||storeSettings.accepts_cheque===true||storeSettings.accepts_credit===true;
+  el("checkoutPaymentOptions")?.setAttribute("data-available",String(available?1:0));
 }
-function getSelectedCheckoutPaymentMethods(){
-  const methods=[];
-  if(el("checkoutPayTransfer").checked)methods.push("transfer");
-  if(el("checkoutPayCheque").checked)methods.push("cheque");
-  if(el("checkoutPayCredit").checked)methods.push("store_credit");
-  return methods.sort();
-}
-function renderPreOrderPaymentFields(){
-  const selected=getSelectedCheckoutPaymentMethods();
-  const map=[
-    ["transfer","preTransferOption","prePayTransferToggle","accepts_cash"],
-    ["cheque","preChequeOption","prePayChequeToggle","accepts_cheque"],
-    ["store_credit","preCreditOption","prePayCreditToggle","accepts_credit"]
-  ];
-  map.forEach(([method,wrap,toggle,setting])=>{
-    const enabled=selected.includes(method)&&storeSettings[setting]===true;
-    el(wrap).hidden=!enabled;
-    el(toggle).checked=enabled;
-  });
-  updatePreOrderPaymentFields();
-}
-function updatePreOrderPaymentFields(){
-  el("preTransferFields").hidden=!el("prePayTransferToggle").checked;
-  el("preChequeFields").hidden=!el("prePayChequeToggle").checked;
-  el("preCreditFields").hidden=!el("prePayCreditToggle").checked;
-}
-function collectPreOrderPaymentParts(){
-  const parts=[],amount=id=>Number(el(id).value);
-  if(el("prePayTransferToggle").checked)parts.push({method:"transfer",amount:amount("prePayTransferAmount")});
-  if(el("prePayChequeToggle").checked)parts.push({method:"cheque",amount:amount("prePayChequeAmount"),sayad_id:el("prePayChequeSayad").value.trim(),due_date:el("prePayChequeDue").value,issuer_name:el("prePayChequeIssuer").value.trim()||null});
-  if(el("prePayCreditToggle").checked)parts.push({method:"store_credit",amount:amount("prePayCreditAmount")});
-  if(!parts.length)throw new Error("حداقل یک روش پرداخت را انتخاب کنید.");
-  if(parts.some(p=>!Number.isSafeInteger(p.amount)||p.amount<=0))throw new Error("مبلغ هر روش باید عدد صحیح و بیشتر از صفر باشد.");
-  if(el("prePayTransferToggle").checked){
-    const file=el("prePayTransferReceipt").files?.[0];
-    if(!file)throw new Error("برای کارت‌به‌کارت، تصویر رسید را انتخاب کنید.");
-    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size<1||file.size>5*1024*1024)throw new Error("تصویر رسید باید JPG، PNG یا WEBP و حداکثر ۵ مگابایت باشد.");
-  }
-  if(el("prePayChequeToggle").checked&&(!el("prePayChequeSayad").value.trim()||!el("prePayChequeDue").value))throw new Error("شناسه صیادی و تاریخ سررسید چک را وارد کنید.");
-  return parts;
-}
-function getPaymentRequestId(orderRequestId){
-  const key="dokanto_payment_request_"+(storeId||"default");
-  let saved=null;try{saved=JSON.parse(localStorage.getItem(key)||"null");}catch(e){}
-  if(saved?.orderRequestId===orderRequestId&&saved.id)return saved.id;
-  const record={orderRequestId,id:makeRequestId()};
-  localStorage.setItem(key,JSON.stringify(record));
-  return record.id;
-}
+function getSelectedCheckoutPaymentMethods(){return [];}
+function renderPreOrderPaymentFields(){}
+function updatePreOrderPaymentFields(){}
+function collectPreOrderPaymentParts(){return [];}
+function getPaymentRequestId(orderRequestId){return orderRequestId;}
 function updateFulfillmentUI(){
   const selected=document.querySelector('input[name="fulfillmentMethod"]:checked');
   const pickup=selected?.value==="store_pickup";
@@ -1705,76 +1599,35 @@ document.querySelectorAll('input[name="fulfillmentMethod"]').forEach(input=>{
 
 /* ثبت سفارش */
 
-["prePayTransferToggle","prePayChequeToggle","prePayCreditToggle"].forEach(id=>el(id).addEventListener("change",updatePreOrderPaymentFields));
 el("checkoutForm").addEventListener("submit",async function(e){
   e.preventDefault();
-
   if(submitting)return;
-
-  if(!storeId){
-    alert("شناسه فروشگاه معتبر نیست.");
+  if(!storeId){alert("شناسه فروشگاه معتبر نیست.");return;}
+  if(!countCart()){alert("سبد خرید خالی است.");return;}
+  const paymentAvailable=storeSettings.accepts_cash===true||storeSettings.accepts_cheque===true||storeSettings.accepts_credit===true;
+  if(!paymentAvailable){
+    el("checkoutMessage").innerHTML='<p class="error">فروشگاه هنوز هیچ روش پرداختی را فعال نکرده است؛ امکان ثبت سفارش وجود ندارد.</p>';
     return;
   }
-
-  if(!countCart()){
-    alert("سبد خرید خالی است.");
-    return;
-  }
-
-  selectedOrderPaymentMethods=getSelectedCheckoutPaymentMethods();
-  if(!selectedOrderPaymentMethods.length){
-    el("checkoutPaymentMessage").textContent="برای ثبت سفارش، ابتدا حداقل یک روش پرداخت را انتخاب کنید.";
-    el("checkoutPayTransfer").focus();
-    return;
-  }
-  if(selectedOrderPaymentMethods.some(method=>
-    (method==="transfer"&&storeSettings.accepts_cash!==true)||
-    (method==="cheque"&&storeSettings.accepts_cheque!==true)||
-    (method==="store_credit"&&storeSettings.accepts_credit!==true)
-  )){
-    el("checkoutPaymentMessage").textContent="یکی از روش‌های انتخاب‌شده دیگر توسط فروشگاه فعال نیست. صفحه را تازه‌سازی و دوباره انتخاب کنید.";
-    return;
-  }
-
   try{
     await restoreCartReservations();
     updateCart();
   }catch(reservationError){
-    el("checkoutMessage").innerHTML=
-      '<p class="error">بررسی رزرو سبد ناموفق بود: '+
-      esc(reservationError.message)+'</p>';
+    el("checkoutMessage").innerHTML='<p class="error">بررسی رزرو سبد ناموفق بود: '+esc(reservationError.message)+'</p>';
     return;
   }
-
-  if(!countCart()){
-    alert("رزرو کالاها منقضی شده و موجودی قابل رزرو نیست.");
-    return;
-  }
-
+  if(!countCart()){alert("رزرو کالاها منقضی شده و موجودی قابل رزرو نیست.");return;}
   const items=Object.entries(cartItems)
     .filter(([id,item])=>{
       const p=allProducts.find(x=>String(x.id)===String(id));
-      return p&&Number(item.quantity)>0&&
-        Number(item.quantity)<=
-          (Number(p.stock||0)+Number(item.quantity||0));
+      return p&&Number(item.quantity)>0&&Number(item.quantity)<=
+        (Number(p.stock||0)+Number(item.quantity||0));
     })
-    .map(([id,item])=>({
-      product_id:id,
-      quantity:Number(item.quantity)
-    }));
-
-  if(!items.length){
-    alert("محصول معتبری در سبد خرید وجود ندارد.");
-    return;
-  }
-
+    .map(([id,item])=>({product_id:id,quantity:Number(item.quantity)}));
+  if(!items.length){alert("محصول معتبری در سبد خرید وجود ندارد.");return;}
   const button=el("submitOrder");
-
-  submitting=true;
-  button.disabled=true;
-  button.textContent="در حال ثبت سفارش...";
+  submitting=true;button.disabled=true;button.textContent="در حال ثبت سفارش...";
   el("checkoutMessage").textContent="";
-
   try{
     const customerName=el("customerName").value.trim();
     const customerPhone=el("customerPhone").value.trim();
@@ -1784,118 +1637,62 @@ el("checkoutForm").addEventListener("submit",async function(e){
     }
     const shippingAddress=fulfillmentMethod==="store_pickup"?"تحویل حضوری از فروشگاه":el("shippingAddress").value.trim();
     const discountCode=el("discountCode").value.trim()||null;
-
     items.sort((a,b)=>a.product_id.localeCompare(b.product_id));
-
     const requestPayload={
-      store_id:storeId,
-      customer_name:customerName,
-      customer_phone:customerPhone,
-      shipping_address:shippingAddress,
-      fulfillment_method:fulfillmentMethod,
+      store_id:storeId,customer_name:customerName,customer_phone:customerPhone,
+      shipping_address:shippingAddress,fulfillment_method:fulfillmentMethod,
       discount_code:discountCode,
-      payment_methods:selectedOrderPaymentMethods,
-      items:items.map(item=>({
-        product_id:item.product_id,
-        quantity:item.quantity
-      }))
+      items:items.map(item=>({product_id:item.product_id,quantity:item.quantity}))
     };
     const requestId=getOrderRequestId(requestPayload);
-
     const activeCartId=cartId||await ensureGuestCart();
-    const paymentParts=collectPreOrderPaymentParts();
-    const paymentRequestId=getPaymentRequestId(requestId);
-    const transferFile=el("prePayTransferReceipt").files?.[0]||null;
-    const result=await rpc("create_guest_order_with_payment_parts_v1",{
-      p_cart_id:activeCartId,
-      p_store_id:storeId,
-      p_customer_name:customerName,
-      p_customer_phone:customerPhone,
-      p_shipping_address:shippingAddress,
-      p_items:items,
-      p_discount_code:discountCode,
-      p_order_request_id:requestId,
-      p_fulfillment_method:fulfillmentMethod,
-      p_payment_request_id:paymentRequestId,
-      p_parts:paymentParts
+    const rawResult=await rpc("create_guest_order_before_payment_v1",{
+      p_cart_id:activeCartId,p_store_id:storeId,p_customer_name:customerName,
+      p_customer_phone:customerPhone,p_shipping_address:shippingAddress,
+      p_items:items,p_discount_code:discountCode,p_order_request_id:requestId,
+      p_fulfillment_method:fulfillmentMethod
     });
-
-    let token=result?.tracking_token;
-    if(Array.isArray(result))token=result[0]?.tracking_token||result[0];
-    if(typeof token!=="string"||!token){
-      throw new Error("پاسخ معتبر از ثبت یکپارچه سفارش و پرداخت دریافت نشد.");
-    }
-
-    const createdParts=Array.isArray(result?.payment?.parts)?result.payment.parts:[];
-    if(!createdParts.length)throw new Error("سرور سفارش را بدون تأیید اجزای پرداخت برنگرداند.");
-    let receiptWarning="";
-    const transferPart=createdParts.find(part=>part.method==="transfer");
-    if(transferPart&&transferFile){
-      try{
-        await uploadTransferReceipt(token,customerPhone,transferPart.payment_part_id,transferFile);
-      }catch(receiptError){
-        receiptWarning=" سفارش و جزء پرداخت ثبت شده‌اند، اما بارگذاری رسید کامل نشد. لطفاً از کد رهگیری استفاده کنید و برای تکمیل رسید دوباره تلاش کنید: "+receiptError.message;
-      }
-    }
-
+    let token=rawResult;
+    if(Array.isArray(rawResult))token=rawResult[0]?.tracking_token||rawResult[0];
+    if(token&&typeof token==="object")token=token.tracking_token||token.create_guest_order_before_payment_v1;
+    if(typeof token!=="string"||!token)throw new Error("کد رهگیری معتبر از سرور دریافت نشد.");
     window.lastTrackingToken=token;
     lastOrderPhone=customerPhone;
+    let statusRow=null;
     try{
-      const orderStatusResult=await rpc("get_guest_order_status_v2",{p_tracking_token:token});
-      const orderStatusRow=Array.isArray(orderStatusResult)?orderStatusResult[0]:orderStatusResult;
-      lastOrderFinalAmount=Number(orderStatusRow?.final_amount||result?.payment?.final_amount||0);
-      lastOrderRemainingAmount=lastOrderFinalAmount;
-      const balance=await rpc("get_guest_payment_balance_v1",{
-        p_tracking_token:token,p_phone:lastOrderPhone
-      });
+      const statusResult=await rpc("get_guest_order_status_v2",{p_tracking_token:token});
+      statusRow=Array.isArray(statusResult)?statusResult[0]:statusResult;
+      lastOrderFinalAmount=Number(statusRow?.final_amount||0);
+    }catch(statusError){console.error("Order status load failed:",statusError);}
+    lastOrderRemainingAmount=lastOrderFinalAmount;
+    lastOrderCanSubmitMore=true;
+    lastOrderPaymentParts=[];
+    try{
+      const balance=await rpc("get_guest_payment_balance_v1",{p_tracking_token:token,p_phone:lastOrderPhone});
       lastOrderRemainingAmount=Number(balance?.remaining_amount??lastOrderFinalAmount);
-      lastOrderCanSubmitMore=balance?.can_submit_more===true;
+      lastOrderCanSubmitMore=balance?.can_submit_more!==false;
       lastOrderPaymentParts=Array.isArray(balance?.parts)?balance.parts:[];
-    }catch(paymentInfoError){
-      console.error("Payment summary load failed:",paymentInfoError);
-    }
-    el("paymentPanel").hidden=true;
+    }catch(balanceError){console.error("Payment balance load failed:",balanceError);}
     clearOrderRequest();
-
     el("orderResult").hidden=false;
-
     el("orderResultText").innerHTML=
-      '<p class="success">سفارش و اجزای پرداخت با موفقیت و به‌صورت یکپارچه ثبت شدند.</p>'+
-      '<p>کد رهگیری سفارش شما:</p>'+
-      '<p><b>'+esc(token)+'</b></p>'+      (receiptWarning?'<p class="error">'+esc(receiptWarning)+'</p>':'')+
+      '<p class="success">سفارش شما با موفقیت ثبت شد و در انتظار پرداخت است.</p>'+
+      '<p>کد رهگیری سفارش:</p><p><b>'+esc(token)+'</b></p>'+
+      '<p>مبلغ سفارش: <b>'+price(lastOrderFinalAmount)+' تومان</b></p>'+
       '<button class="btn" type="button" onclick="copyTracking()">کپی کد رهگیری</button>'+
       '<button class="btn gold" type="button" onclick="openTrackingWithToken()">پیگیری سفارش</button>';
-
     el("trackingInput").value=token;
-
-    cartItems={};
-    saveCart();
-    updateCart();
-
+    renderPaymentForm();
+    el("paymentPanel").hidden=false;
+    cartItems={};saveCart();updateCart();
     el("checkoutForm").reset();
-    selectedOrderPaymentMethods=[];
-    renderCheckoutPaymentOptions();
-
-    el("cartPanel").hidden=true;
-    el("checkoutPanel").hidden=true;
-    el("trackingPanel").hidden=true;
-
-    el("orderResult").scrollIntoView({
-      behavior:"smooth",
-      block:"start"
-    });
-
+    el("cartPanel").hidden=true;el("checkoutPanel").hidden=true;el("trackingPanel").hidden=true;
+    el("orderResult").scrollIntoView({behavior:"smooth",block:"start"});
   }catch(err){
-    el("checkoutMessage").innerHTML=
-      '<p class="error">ثبت سفارش انجام نشد: '+
-      esc(err.message)+'</p>';
-
+    el("checkoutMessage").innerHTML='<p class="error">ثبت سفارش انجام نشد: '+esc(err.message)+'</p>';
     console.error("Order error:",err);
-
   }finally{
-    submitting=false;
-    button.disabled=false;
-    button.textContent="ثبت نهایی سفارش";
+    submitting=false;button.disabled=false;button.textContent="ثبت سفارش";
   }
 });
 
