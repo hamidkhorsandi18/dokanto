@@ -164,7 +164,7 @@
 <script>
 const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 const KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
-let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],creditBalances=[],creditBalanceReady=false,editingProductId=null,storeSubscription=null,financeCapabilities=null,sellerSalesReport=null,creditAccountsError=null;
+let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],creditBalances=[],creditBalanceReady=false,editingProductId=null,storeSubscription=null,financeCapabilities=null,sellerSalesReport=null,creditAccountsError=null,paymentReceiptsError=null;
 const $=id=>document.getElementById(id);
 function headers(extra={}){return {apikey:KEY,Authorization:"Bearer "+(session?.access_token||KEY),"Content-Type":"application/json",...extra}}
 async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{...headers(),...(options.headers||{})}});const t=await r.text();let data;try{data=t?JSON.parse(t):null}catch{data=t}if(!r.ok)throw new Error(data?.message||data?.msg||data?.hint||("خطای سرور: "+r.status));return data}
@@ -219,10 +219,10 @@ async function loadAll(){
     const partIds=paymentParts.map(x=>x.id);
     const [items,receipts,chequeRows]=await Promise.all([
       orderIds.length?request("/rest/v1/order_items?select=order_id,product_name,quantity,unit_price,total_price&order_id=in.("+orderIds.join(",")+")").catch(()=>[]):Promise.resolve([]),
-      partIds.length?request("/rest/v1/order_payment_receipts?select=order_id,amount,status,submitted_at,payment_part_id,review_note&payment_part_id=in.("+partIds.join(",")+")").catch(()=>[]):Promise.resolve([]),
+      partIds.length?request("/rest/v1/order_payment_receipts?select=id,order_id,amount,status,submitted_at,payment_part_id,review_note&payment_part_id=in.("+partIds.join(",")+")").then(rows=>({ok:true,rows})).catch(error=>({ok:false,error:error.message})):Promise.resolve({ok:true,rows:[]}),
       Promise.resolve([])
     ]);
-    orderItems=items||[];paymentReceipts=receipts||[];cheques=[];
+    orderItems=items||[];paymentReceipts=receipts?.ok?receipts.rows||[]:[];paymentReceiptsError=receipts?.ok?null:(receipts?.error||"خطای نامشخص در دریافت رسیدها");cheques=[];
     const st=stores.find(x=>x.id===storeId);
     $("editStoreName").value=st?.name||"";$("editStoreDescription").value=st?.description||"";$("editStoreCategory").value=st?.business_category||"other";
     $("editStorePhone").value=st?.phone||"";$("editStoreAddress").value=st?.address||"";$("editStoreCategory").value=st?.business_category||"other";
@@ -528,6 +528,7 @@ function renderPayments(){
   if(creditRepaymentSubmit)creditRepaymentSubmit.disabled=financeCapabilities?.credit_repayment!==true;
   const method={transfer:"کارت‌به‌کارت",cheque:"چک صیادی",store_credit:"اعتبار فروشگاه"};
   const status={pending:"در انتظار بررسی",submitted:"ارسال شده",approved:"تأیید شده",accepted:"تأیید شده و در انتظار وصول",rejected:"رد شده",due:"سررسیدنشده",settled:"تسویه‌شده",cleared:"وصول‌شده",bounced:"برگشت‌خورده",cancelled:"لغوشده"};
+  if(paymentReceiptsError){message("paymentActionMsg","اطلاعات رسیدها بارگذاری نشد: "+paymentReceiptsError+" · دسترسی خواندن رسیدها را بررسی کنید.");}
   $("paymentPartsList").innerHTML=paymentParts.length?paymentParts.map(part=>{
     const order=orders.find(o=>o.id===part.order_id);
     const receipt=paymentReceipts.find(r=>r.payment_part_id===part.id&&r.status==="pending");
