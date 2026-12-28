@@ -633,6 +633,13 @@ footer strong{color:var(--gold-light)}
   <section id="trackingPanel" class="panel" hidden>
     <h2>پیگیری سفارش</h2>
     <p style="font-size:12px;color:#788394">کد رهگیری سفارش خود را وارد کنید.</p>
+    <div class="result" style="margin:12px 0">
+      <b>بازیابی کدهای پیگیری با شماره موبایل</b>
+      <p style="font-size:11px;color:#788394;margin:5px 0 9px">فقط سفارش‌هایی نمایش داده می‌شوند که قبلاً روی همین گوشی و همین مرورگر ثبت شده باشند.</p>
+      <input id="recoverTrackingPhone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="شماره موبایل ثبت‌شده">
+      <button class="btn gold" type="button" id="recoverTrackingButton" onclick="recoverTrackingCodes()">بازیابی کدهای پیگیری</button>
+      <div id="recoverTrackingResult" aria-live="polite"></div>
+    </div>
     <input id="trackingInput" placeholder="کد رهگیری سفارش">
     <button class="btn" id="trackButton" onclick="trackOrder()">پیگیری سفارش</button>
     <div id="trackingResult"></div>
@@ -1673,6 +1680,7 @@ el("checkoutForm").addEventListener("submit",async function(e){
       lastOrderCanSubmitMore=balance?.can_submit_more!==false;
       lastOrderPaymentParts=Array.isArray(balance?.parts)?balance.parts:[];
     }catch(balanceError){console.error("Payment balance load failed:",balanceError);}
+    saveLocalTrackingCode(token,customerPhone,lastOrderFinalAmount);
     clearOrderRequest();
     el("orderResult").hidden=false;
     el("orderResultText").innerHTML=
@@ -2022,6 +2030,39 @@ function formatIranDateTime(value){
   }).format(date);
 }
 
+function savedTrackingStorageKey(){return "dokanto_saved_tracking_v1";}
+function saveLocalTrackingCode(token,phone,amount){
+  const normalizedPhone=normalizePublicPhone(phone);
+  if(!token||!normalizedPhone)return;
+  try{
+    let records=JSON.parse(localStorage.getItem(savedTrackingStorageKey())||"[]");
+    if(!Array.isArray(records))records=[];
+    records=records.filter(item=>!(item&&item.store_id===storeId&&item.token===token));
+    records.unshift({store_id:storeId,phone:normalizedPhone,token:String(token),amount:Number(amount)||0,created_at:new Date().toISOString()});
+    localStorage.setItem(savedTrackingStorageKey(),JSON.stringify(records.slice(0,50)));
+  }catch(error){console.warn("Local tracking save unavailable:",error);}
+}
+function recoverTrackingCodes(){
+  const phone=normalizePublicPhone(el("recoverTrackingPhone").value);
+  const host=el("recoverTrackingResult");
+  if(phone.length<10){host.innerHTML='<p class="error">شماره موبایل را درست وارد کنید.</p>';return;}
+  let records=[];
+  try{records=JSON.parse(localStorage.getItem(savedTrackingStorageKey())||"[]");}catch(error){records=[];}
+  if(!Array.isArray(records))records=[];
+  const matches=records.filter(item=>item&&item.store_id===storeId&&item.phone===phone&&typeof item.token==="string");
+  if(!matches.length){
+    host.innerHTML='<p class="error">کدی با این شماره در اطلاعات ذخیره‌شده همین گوشی پیدا نشد. سفارش‌های قدیمی که پیش از فعال‌شدن این قابلیت ثبت شده‌اند، ممکن است ذخیره نشده باشند.</p>';
+    return;
+  }
+  host.innerHTML='<p class="success">تعداد '+price(matches.length)+' کد پیگیری پیدا شد:</p>'+
+    matches.map(item=>'<div class="result" style="margin:8px 0"><p><b>کد پیگیری:</b> '+esc(item.token)+'</p>'+
+      (item.amount?'<p>مبلغ سفارش: '+price(item.amount)+' تومان</p>':'')+
+      '<button class="btn" type="button" onclick="useSavedTrackingToken(\''+esc(item.token)+'\')">پیگیری این سفارش</button></div>').join("");
+}
+function useSavedTrackingToken(token){
+  el("trackingInput").value=token;
+  trackOrder();
+}
 async function trackOrder(){
   if(trackingBusy)return;
 
