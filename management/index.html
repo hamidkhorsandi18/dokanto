@@ -41,6 +41,20 @@
       <div class="row"><button id="saveMarketplaceSetting" type="button" class="gold">ذخیره وضعیت</button><span id="marketplaceSettingMsg" class="muted">در حال دریافت وضعیت…</span></div>
     </section>
 
+    <section class="panel">
+      <h2>مدیریت سراسری روش‌های ارسال</h2>
+      <p class="muted">هر روش به‌صورت مستقل توسط مدیریت مرکزی روشن یا خاموش می‌شود و وضعیت آن برای همه فروشگاه‌ها اعمال خواهد شد.</p>
+      <div class="flags">
+        <label class="flag"><input type="checkbox" id="shippingAddressEnabled"> ارسال به آدرس</label>
+        <label class="flag"><input type="checkbox" id="shippingCourierEnabled"> ارسال با پیک</label>
+        <label class="flag"><input type="checkbox" id="shippingFleetEnabled"> ارسال با ناوگان دکانتو</label>
+        <label class="flag"><input type="checkbox" id="shippingPostEnabled"> ارسال با پست</label>
+        <label class="flag"><input type="checkbox" id="shippingTipaxEnabled"> ارسال با تیپاکس</label>
+        <label class="flag"><input type="checkbox" id="shippingPickupEnabled"> تحویل حضوری از فروشگاه</label>
+      </div>
+      <div class="row"><button id="saveShippingMethods" type="button" class="gold">ذخیره روش‌های ارسال</button><span id="shippingMethodsMsg" class="muted">در حال دریافت وضعیت…</span></div>
+    </section>
+
     <div class="grid">
       <div class="stat"><span class="muted">کل فروشگاه‌ها</span><b id="totalStores">۰</b></div>
       <div class="stat"><span class="muted">فروشگاه‌های فعال</span><b id="activeStores">۰</b></div>
@@ -168,6 +182,30 @@ async function saveMarketplaceSetting(){
   }finally{button.disabled=false;toggle.disabled=false}
 }
 
+const shippingToggleIds={address:"shippingAddressEnabled",courier:"shippingCourierEnabled",dokanto_fleet:"shippingFleetEnabled",post:"shippingPostEnabled",tipax:"shippingTipaxEnabled",pickup:"shippingPickupEnabled"};
+async function loadShippingMethods(){
+  const note=$("shippingMethodsMsg");
+  try{
+    const value=await request("/rest/v1/rpc/management_get_shipping_methods",{method:"POST",body:"{}"});
+    Object.entries(shippingToggleIds).forEach(([key,id])=>{$(id).checked=value?.[key]===true;});
+    note.textContent="وضعیت فعلی روش‌های ارسال دریافت شد.";
+  }catch(error){
+    Object.values(shippingToggleIds).forEach(id=>$(id).disabled=true);
+    $("saveShippingMethods").disabled=true;
+    note.textContent="تنظیمات روش‌های ارسال در سرور نصب نشده است: "+error.message;
+  }
+}
+async function saveShippingMethods(){
+  const button=$("saveShippingMethods"),note=$("shippingMethodsMsg");
+  const values={};
+  Object.entries(shippingToggleIds).forEach(([key,id])=>values[key]=$(id).checked);
+  button.disabled=true;Object.values(shippingToggleIds).forEach(id=>$(id).disabled=true);
+  try{
+    await request("/rest/v1/rpc/management_set_shipping_methods",{method:"POST",body:JSON.stringify({p_methods:values})});
+    note.textContent="تنظیمات روش‌های ارسال با موفقیت ذخیره شد.";
+  }catch(error){note.textContent=error.message;}
+  finally{button.disabled=false;Object.values(shippingToggleIds).forEach(id=>$(id).disabled=false);}
+}
 async function loadStores(){try{const result=await request("/rest/v1/rpc/management_list_stores",{method:"POST",body:"{}"});stores=Array.isArray(result)?result:[];await loadMarketplaceSetting();$("totalStores").textContent=stores.length.toLocaleString("fa-IR");$("activeStores").textContent=stores.filter(s=>s.is_active).length.toLocaleString("fa-IR");$("inactiveStores").textContent=stores.filter(s=>!s.is_active).length.toLocaleString("fa-IR");renderStores();$("pageMsg").innerHTML=""}catch(error){msg("pageMsg",error.message);$("storesList").textContent="دریافت فهرست فروشگاه‌ها ناموفق بود."}}
 function renderStores(){const q=$("searchInput").value.trim().toLowerCase();const filtered=stores.filter(s=>!q||String(s.name||"").toLowerCase().includes(q)||String(s.id||"").toLowerCase().includes(q));$("storesList").innerHTML=filtered.length?filtered.map(s=>`
   <article class="store" data-store-id="${esc(s.id)}">
@@ -348,6 +386,8 @@ $("loginForm").addEventListener("submit",login);
 $("logoutBtn").addEventListener("click",logout);
 $("refreshBtn").addEventListener("click",loadStores);
 $("saveMarketplaceSetting").addEventListener("click",saveMarketplaceSetting);
+$("saveShippingMethods").addEventListener("click",saveShippingMethods);
+loadShippingMethods();
 $("searchInput").addEventListener("input",renderStores);
 restore();
 </script>
