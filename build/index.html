@@ -1180,7 +1180,7 @@ async function loadStore(){
       "به فروشگاه ما خوش آمدید. برای خرید نیازی به ثبت‌نام ندارید.";
 
     try{
-      const settings=await fetch(API+"/rest/v1/public_store_display_settings?select=show_stock,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup&id=eq."+encodeURIComponent(storeId),{headers:{"apikey":API_KEY}});
+      const settings=await fetch(API+"/rest/v1/public_store_display_settings?select=show_stock,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup,allow_receipt_upload&id=eq."+encodeURIComponent(storeId),{headers:{"apikey":API_KEY}});
       const rows=await readResponse(settings);
       storeSettings=Array.isArray(rows)&&rows.length?rows[0]:{};
       showStock=storeSettings.show_stock!==false;
@@ -1586,7 +1586,7 @@ function renderStoreContactActions(){
   el("storeContactActions").hidden=!(showPhone||showWhatsapp);
 }
 function renderCheckoutPaymentOptions(){
-  const available=storeSettings.accepts_cash===true||storeSettings.accepts_cheque===true||storeSettings.accepts_credit===true;
+  const available=(storeSettings.accepts_cash===true&&storeSettings.allow_receipt_upload!==false)||storeSettings.accepts_cheque===true||storeSettings.accepts_credit===true;
   el("checkoutPaymentOptions")?.setAttribute("data-available",String(available?1:0));
 }
 function getSelectedCheckoutPaymentMethods(){return [];}
@@ -1611,7 +1611,7 @@ el("checkoutForm").addEventListener("submit",async function(e){
   if(submitting)return;
   if(!storeId){alert("شناسه فروشگاه معتبر نیست.");return;}
   if(!countCart()){alert("سبد خرید خالی است.");return;}
-  const paymentAvailable=storeSettings.accepts_cash===true||storeSettings.accepts_cheque===true||storeSettings.accepts_credit===true;
+  const paymentAvailable=(storeSettings.accepts_cash===true&&storeSettings.allow_receipt_upload!==false)||storeSettings.accepts_cheque===true||storeSettings.accepts_credit===true;
   if(!paymentAvailable){
     el("checkoutMessage").innerHTML='<p class="error">فروشگاه هنوز هیچ روش پرداختی را فعال نکرده است؛ امکان ثبت سفارش وجود ندارد.</p>';
     return;
@@ -1803,7 +1803,7 @@ function renderPaymentForm(){
     el("paymentPanel").hidden=false;
     return;
   }
-  el("transferOption").hidden=storeSettings.accepts_cash!==true;
+  el("transferOption").hidden=storeSettings.accepts_cash!==true||storeSettings.allow_receipt_upload===false;
   el("chequeOption").hidden=storeSettings.accepts_cheque!==true;
   el("creditOption").hidden=storeSettings.accepts_credit!==true;
   const available=storeSettings.accepts_cash===true||storeSettings.accepts_cheque===true||storeSettings.accepts_credit===true;
@@ -1906,7 +1906,7 @@ async function submitPaymentParts(event){
   }
   const parts=[];
   const amount=(id)=>Number(el(id).value);
-  if(el("payTransferToggle").checked)parts.push({method:"transfer",amount:amount("payTransferAmount")});
+  if(el("payTransferToggle").checked){if(storeSettings.allow_receipt_upload===false||storeSettings.accepts_cash!==true){el("paymentMessage").innerHTML='<p class="error">ارسال رسید کارت‌به‌کارت توسط فروشگاه غیرفعال شده است.</p>';return;}parts.push({method:"transfer",amount:amount("payTransferAmount")});}
   if(el("payChequeToggle").checked){
     parts.push({
       method:"cheque",
