@@ -207,7 +207,7 @@ async function loadAll(){
   try{
     const [p,o,parts,accounts,balances,subscription,capabilities,salesReport]=await Promise.all([
       request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),
-      request("/rest/v1/orders?select=id,customer_name,customer_phone,total_amount,discount_amount,final_amount,payment_status,order_status,fulfillment_method,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100"),
+      request("/rest/v1/orders?select=id,customer_name,customer_phone,total_amount,discount_amount,final_amount,payment_status,order_status,fulfillment_method,shipping_method,recipient_name,recipient_address,recipient_phone,recipient_postal_code,shipping_address,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100"),
       request("/rest/v1/order_payment_parts?select=id,order_id,store_id,method,amount,status,created_at,review_note&store_id=eq."+storeId+"&order=created_at.desc").catch(()=>[]),
       request("/rest/v1/store_credit_accounts?select=id,customer_name,customer_phone,credit_limit,credit_due_days,is_active,updated_at&store_id=eq."+storeId+"&order=updated_at.desc").then(rows=>({ok:true,rows})).catch(error=>({ok:false,error:error.message})),
       request("/rest/v1/rpc/get_store_credit_balances_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>null),
@@ -305,7 +305,9 @@ function renderOrders(){
       '<div>'+escapeHtml(o.customer_name)+' · '+escapeHtml(o.customer_phone)+'</div>'+
       lineHtml+
       '<div>جمع کالاها: '+money(o.total_amount)+' · تخفیف: '+money(o.discount_amount)+'</div>'+
-      '<div><b>مبلغ نهایی: '+money(o.final_amount)+'</b> · '+(o.fulfillment_method==="store_pickup"?"تحویل حضوری":"ارسال")+'</div>'+
+      '<div><b>مبلغ نهایی: '+money(o.final_amount)+'</b> · '+(o.fulfillment_method==="store_pickup"?"تحویل حضوری":({address:"ارسال به آدرس",courier:"ارسال با پیک",dokanto_fleet:"ارسال با ناوگان دکانتو",post:"ارسال با پست",tipax:"ارسال با تیپاکس"}[o.shipping_method]||"ارسال"))+'</div>'+
+      (o.fulfillment_method==="store_pickup"?"":'<div class="muted">آدرس: '+escapeHtml(o.shipping_address||"ثبت نشده")+'</div>')+
+      (o.shipping_method==="post"||o.shipping_method==="tipax"?'<div class="muted"><b>اطلاعات گیرنده:</b> '+escapeHtml(o.recipient_name||"")+' · '+escapeHtml(o.recipient_phone||"")+' · کد پستی: '+escapeHtml(o.recipient_postal_code||"")+'<br>آدرس مقصد: '+escapeHtml(o.recipient_address||"")+'</div>':"")+
       '<div class="muted">پرداخت: '+escapeHtml(paymentLabel(o.payment_status))+' · '+new Date(o.created_at).toLocaleString("fa-IR")+'</div>'+
       '<div class="item-actions">'+orderActions(o)+'</div>'+
     '</article>';
