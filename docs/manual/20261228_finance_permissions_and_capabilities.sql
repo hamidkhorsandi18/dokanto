@@ -64,5 +64,3 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.seller_get_finance_capabilities_v1(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.seller_get_finance_capabilities_v1(uuid) TO authenticated;
-
-COMMIT;
