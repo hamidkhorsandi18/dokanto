@@ -673,16 +673,23 @@ footer strong{color:var(--gold-light)}
       <input id="customerPhone" required inputmode="tel" maxlength="20" autocomplete="tel">
       <div id="fulfillmentOptions" style="margin:12px 0">
         <label>روش دریافت سفارش</label>
-        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal">
-          <input type="radio" name="fulfillmentMethod" value="delivery" checked style="width:auto"> ارسال به آدرس
-        </label>
-        <label id="pickupOptionLabel" hidden style="align-items:center;gap:8px;margin:8px 0;font-weight:normal">
-          <input type="radio" name="fulfillmentMethod" value="store_pickup" style="width:auto"> تحویل حضوری از فروشگاه
-        </label>
+        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal"><input type="radio" name="fulfillmentMethod" value="delivery" checked style="width:auto"> ارسال به آدرس</label>
+        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal"><input type="radio" name="fulfillmentMethod" value="courier" style="width:auto"> ارسال با پیک</label>
+        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal"><input type="radio" name="fulfillmentMethod" value="dokanto_fleet" style="width:auto"> ارسال با ناوگان دکانتو</label>
+        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal"><input type="radio" name="fulfillmentMethod" value="post" style="width:auto"> ارسال با پست</label>
+        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal"><input type="radio" name="fulfillmentMethod" value="tipax" style="width:auto"> ارسال با تیپاکس</label>
+        <label id="pickupOptionLabel" hidden style="align-items:center;gap:8px;margin:8px 0;font-weight:normal"><input type="radio" name="fulfillmentMethod" value="store_pickup" style="width:auto"> تحویل حضوری از فروشگاه</label>
       </div>
       <div id="shippingAddressWrap">
-        <label>آدرس کامل تحویل سفارش</label>
+        <label id="shippingAddressLabel">آدرس کامل محل تحویل</label>
         <textarea id="shippingAddress" required maxlength="1000" autocomplete="street-address"></textarea>
+      </div>
+      <div id="postalRecipientWrap" hidden class="item">
+        <b>اطلاعات گیرنده برای ارسال با پست یا تیپاکس</b>
+        <label>نام گیرنده</label><input id="recipientName" maxlength="120" autocomplete="name">
+        <label>آدرس و شهر مقصد</label><textarea id="recipientAddress" maxlength="1000" autocomplete="street-address"></textarea>
+        <label>شماره تماس گیرنده</label><input id="recipientPhone" inputmode="tel" maxlength="20" autocomplete="tel">
+        <label>کد پستی</label><input id="recipientPostalCode" inputmode="numeric" maxlength="10" pattern="[0-9۰-۹]{10}" placeholder="۱۰ رقم">
       </div>
       <label>کد تخفیف (اختیاری)</label>
       <input id="discountCode" maxlength="80">
@@ -1595,10 +1602,15 @@ function updatePreOrderPaymentFields(){}
 function collectPreOrderPaymentParts(){return [];}
 function getPaymentRequestId(orderRequestId){return orderRequestId;}
 function updateFulfillmentUI(){
-  const selected=document.querySelector('input[name="fulfillmentMethod"]:checked');
-  const pickup=selected?.value==="store_pickup";
-  el("shippingAddressWrap").hidden=pickup;
-  el("shippingAddress").required=!pickup;
+  const method=document.querySelector('input[name="fulfillmentMethod"]:checked')?.value||"delivery";
+  const pickup=method==="store_pickup";
+  const postal=method==="post"||method==="tipax";
+  el("shippingAddressWrap").hidden=pickup||postal;
+  el("shippingAddress").required=!pickup&&!postal;
+  el("postalRecipientWrap").hidden=!postal;
+  ["recipientName","recipientAddress","recipientPhone","recipientPostalCode"].forEach(id=>el(id).required=postal);
+  const labels={delivery:"آدرس کامل محل تحویل",courier:"آدرس کامل برای ارسال با پیک",dokanto_fleet:"آدرس کامل برای ارسال با ناوگان دکانتو"};
+  if(labels[method])el("shippingAddressLabel").textContent=labels[method];
 }
 document.querySelectorAll('input[name="fulfillmentMethod"]').forEach(input=>{
   input.addEventListener("change",updateFulfillmentUI);
@@ -1638,26 +1650,28 @@ el("checkoutForm").addEventListener("submit",async function(e){
   try{
     const customerName=el("customerName").value.trim();
     const customerPhone=el("customerPhone").value.trim();
-    const fulfillmentMethod=document.querySelector('input[name="fulfillmentMethod"]:checked')?.value||"delivery";
-    if(fulfillmentMethod==="store_pickup"&&storeSettings.accepts_store_pickup!==true){
-      throw new Error("تحویل حضوری توسط این فروشگاه فعال نیست.");
-    }
-    const shippingAddress=fulfillmentMethod==="store_pickup"?"تحویل حضوری از فروشگاه":el("shippingAddress").value.trim();
+    const selectedFulfillment=document.querySelector('input[name="fulfillmentMethod"]:checked')?.value||"delivery";
+    if(selectedFulfillment==="store_pickup"&&storeSettings.accepts_store_pickup!==true)throw new Error("تحویل حضوری توسط این فروشگاه فعال نیست.");
+    const shippingMethod=selectedFulfillment==="store_pickup"?"pickup":(["courier","dokanto_fleet","post","tipax"].includes(selectedFulfillment)?selectedFulfillment:"address");
+    const fulfillmentMethod=selectedFulfillment==="store_pickup"?"store_pickup":"delivery";
+    const postal=shippingMethod==="post"||shippingMethod==="tipax";
+    const recipientName=postal?el("recipientName").value.trim():null;
+    const recipientAddress=postal?el("recipientAddress").value.trim():null;
+    const recipientPhone=postal?el("recipientPhone").value.trim():null;
+    const recipientPostalCode=postal?el("recipientPostalCode").value.trim():null;
+    if(postal&&(!recipientName||!recipientAddress||!recipientPhone||!recipientPostalCode))throw new Error("لطفاً تمام اطلاعات گیرنده پست یا تیپاکس را کامل کنید.");
+    if(postal&&!/^[0-9۰-۹]{10}$/.test(recipientPostalCode))throw new Error("کد پستی باید دقیقاً ۱۰ رقم باشد.");
+    const shippingAddress=fulfillmentMethod==="store_pickup"?"تحویل حضوری از فروشگاه":(postal?recipientAddress:el("shippingAddress").value.trim());
     const discountCode=el("discountCode").value.trim()||null;
     items.sort((a,b)=>a.product_id.localeCompare(b.product_id));
-    const requestPayload={
-      store_id:storeId,customer_name:customerName,customer_phone:customerPhone,
-      shipping_address:shippingAddress,fulfillment_method:fulfillmentMethod,
-      discount_code:discountCode,
-      items:items.map(item=>({product_id:item.product_id,quantity:item.quantity}))
-    };
+    const requestPayload={store_id:storeId,customer_name:customerName,customer_phone:customerPhone,shipping_address:shippingAddress,fulfillment_method:fulfillmentMethod,shipping_method:shippingMethod,recipient_name:recipientName,recipient_address:recipientAddress,recipient_phone:recipientPhone,recipient_postal_code:recipientPostalCode,discount_code:discountCode,items:items.map(item=>({product_id:item.product_id,quantity:item.quantity}))};
     const requestId=getOrderRequestId(requestPayload);
     const activeCartId=cartId||await ensureGuestCart();
-    const rawResult=await rpc("create_guest_order_before_payment_v1",{
-      p_cart_id:activeCartId,p_store_id:storeId,p_customer_name:customerName,
-      p_customer_phone:customerPhone,p_shipping_address:shippingAddress,
-      p_items:items,p_discount_code:discountCode,p_order_request_id:requestId,
-      p_fulfillment_method:fulfillmentMethod
+    const rawResult=await rpc("create_guest_order_before_payment_v2",{
+      p_cart_id:activeCartId,p_store_id:storeId,p_customer_name:customerName,p_customer_phone:customerPhone,
+      p_shipping_address:shippingAddress,p_items:items,p_discount_code:discountCode,p_order_request_id:requestId,
+      p_fulfillment_method:fulfillmentMethod,p_shipping_method:shippingMethod,p_recipient_name:recipientName,
+      p_recipient_address:recipientAddress,p_recipient_phone:recipientPhone,p_recipient_postal_code:recipientPostalCode
     });
     let token=rawResult;
     if(Array.isArray(rawResult))token=rawResult[0]?.tracking_token||rawResult[0];
