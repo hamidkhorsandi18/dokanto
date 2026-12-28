@@ -2138,6 +2138,12 @@ async function submitComplaint(event){
 }
 /* جست‌وجوی محصولات */
 
+// ثبت فرم پرداخت باید با submit handler انجام شود تا صفحه به‌صورت پیش‌فرض reload نشود.
+el("paymentForm").addEventListener("submit",submitPaymentParts);
+el("payTransferToggle").addEventListener("change",updatePaymentMethodFields);
+el("payChequeToggle").addEventListener("change",updatePaymentMethodFields);
+el("payCreditToggle").addEventListener("change",updatePaymentMethodFields);
+
 el("searchInput").addEventListener("input",showFilteredProducts);
 el("complaintForm").addEventListener("submit",submitComplaint);
 el("complaintPhone").addEventListener("input",()=>{complaintRequestId=null;});
