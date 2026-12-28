@@ -220,9 +220,9 @@ async function loadAll(){
     const [items,receipts,chequeRows]=await Promise.all([
       orderIds.length?request("/rest/v1/order_items?select=order_id,product_name,quantity,unit_price,total_price&order_id=in.("+orderIds.join(",")+")").catch(()=>[]):Promise.resolve([]),
       partIds.length?request("/rest/v1/order_payment_receipts?select=order_id,amount,status,submitted_at,payment_part_id,review_note&payment_part_id=in.("+partIds.join(",")+")").catch(()=>[]):Promise.resolve([]),
-      partIds.length?request("/rest/v1/order_cheques?select=payment_part_id,sayad_id,due_date,issuer_name,status,review_note&payment_part_id=in.("+partIds.join(",")+")").catch(()=>[]):Promise.resolve([])
+      Promise.resolve([])
     ]);
-    orderItems=items||[];paymentReceipts=receipts||[];cheques=chequeRows||[];
+    orderItems=items||[];paymentReceipts=receipts||[];cheques=[];
     const st=stores.find(x=>x.id===storeId);
     $("editStoreName").value=st?.name||"";$("editStoreDescription").value=st?.description||"";$("editStoreCategory").value=st?.business_category||"other";
     $("editStorePhone").value=st?.phone||"";$("editStoreAddress").value=st?.address||"";$("editStoreCategory").value=st?.business_category||"other";
@@ -235,8 +235,10 @@ async function loadAll(){
     $("pendingCount").textContent=orders.filter(x=>x.order_status==="pending").length;
     renderProducts();renderOrders();renderPayments();renderSellerReport();renderSellerSubscription();
   }catch(e){
-    $("productsList").textContent=e.message;$("ordersList").textContent=e.message;
-    $("paymentPartsList").textContent=e.message;
+    const errText="خطا در دریافت اطلاعات فروشگاه: "+(e?.message||String(e));
+    $("productsList").textContent=errText;$("ordersList").textContent=errText;
+    $("paymentPartsList").textContent=errText;
+    $("productCount").textContent="—";$("orderCount").textContent="—";$("pendingCount").textContent="—";
   }
 }
 function updateStoreShareLink(){
