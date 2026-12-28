@@ -1187,7 +1187,7 @@ async function loadStore(){
       "به فروشگاه ما خوش آمدید. برای خرید نیازی به ثبت‌نام ندارید.";
 
     try{
-      const settings=await fetch(API+"/rest/v1/public_store_display_settings?select=show_stock,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup,allow_receipt_upload&id=eq."+encodeURIComponent(storeId),{headers:{"apikey":API_KEY}});
+      const settings=await fetch(API+"/rest/v1/public_store_display_settings?select=show_stock,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup,allow_receipt_upload,shipping_address_enabled,shipping_courier_enabled,shipping_dokanto_fleet_enabled,shipping_post_enabled,shipping_tipax_enabled,shipping_pickup_enabled&id=eq."+encodeURIComponent(storeId),{headers:{"apikey":API_KEY}});
       const rows=await readResponse(settings);
       storeSettings=Array.isArray(rows)&&rows.length?rows[0]:{};
       showStock=storeSettings.show_stock!==false;
@@ -1201,7 +1201,26 @@ async function loadStore(){
       }catch(legacyError){storeSettings={};showStock=true;}
     }
     renderCheckoutPaymentOptions();
-    el("pickupOptionLabel").hidden=storeSettings.accepts_store_pickup!==true;
+    const globalShippingMethods=[
+      ["delivery","shipping_address_enabled"],
+      ["courier","shipping_courier_enabled"],
+      ["dokanto_fleet","shipping_dokanto_fleet_enabled"],
+      ["post","shipping_post_enabled"],
+      ["tipax","shipping_tipax_enabled"],
+      ["store_pickup","shipping_pickup_enabled"]
+    ];
+    globalShippingMethods.forEach(([method,key])=>{
+      const option=el("fulfillmentOptions").querySelector('input[value="'+method+'"]');
+      if(option)option.closest("label").hidden=storeSettings[key]!==true;
+    });
+    const firstAvailable=globalShippingMethods.find(([method,key])=>storeSettings[key]===true);
+    if(firstAvailable){
+      const selected=el("fulfillmentOptions").querySelector('input[name="fulfillmentMethod"]:checked');
+      if(!selected||storeSettings[globalShippingMethods.find(x=>x[0]===selected.value)?.[1]]!==true){
+        const input=el("fulfillmentOptions").querySelector('input[value="'+firstAvailable[0]+'"]');if(input)input.checked=true;
+      }
+    }
+    el("pickupOptionLabel").hidden=storeSettings.accepts_store_pickup!==true||storeSettings.shipping_pickup_enabled!==true;
     if(storeSettings.accepts_store_pickup!==true){
       const delivery=el("fulfillmentOptions").querySelector('input[value="delivery"]');
       if(delivery)delivery.checked=true;
