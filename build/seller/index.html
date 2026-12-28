@@ -87,6 +87,7 @@
     <label><input id="optCheque" type="checkbox" style="width:auto"> چک صیادی</label>
     <label><input id="optPickup" type="checkbox" style="width:auto"> تحویل حضوری</label>
   </div>
+  <div class="item" style="margin-top:12px"><label style="display:flex;align-items:center;gap:8px;font-weight:normal"><input id="allowReceiptUploadToggle" type="checkbox" style="width:auto;margin:0"> فعال بودن ارسال تصویر رسید کارت‌به‌کارت توسط مشتری</label><div class="muted">با خاموش‌کردن این گزینه، بخش کارت‌به‌کارت و ارسال رسید در صفحه مشتری نمایش داده نمی‌شود. روش‌های چک و اعتبار مستقل می‌مانند.</div></div>
   <button type="button" class="light" onclick="saveStoreOptions()">ذخیره تنظیمات فروشگاه</button>
   <div id="storeOptionsMsg"></div>
 </div>
@@ -176,7 +177,7 @@ async function enterApp(){const u=await request("/auth/v1/user");sellerUserId=u.
 function logout(){session=null;sessionStorage.removeItem("dokanto_seller_session");$("appView").classList.add("hidden");$("logoutBtn").classList.add("hidden");$("loginView").classList.remove("hidden")}
 async function loadStores(){
   try{
-    stores=await request("/rest/v1/stores?select=id,name,description,phone,address,logo_url,business_category,is_active,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup,show_stock&order=created_at.desc");
+    stores=await request("/rest/v1/stores?select=id,name,description,phone,address,logo_url,business_category,is_active,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup,show_stock,allow_receipt_upload&order=created_at.desc");
   }catch(error){
     stores=await request("/rest/v1/stores?select=id,name,description,phone,address,logo_url,is_active,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup,show_stock&order=created_at.desc");
     stores=stores.map(st=>({...st,business_category:"other"}));
@@ -230,7 +231,7 @@ async function loadAll(){
     $("storeInfo").textContent=(st?.description||"")+" · "+(st?.accepts_store_pickup?"تحویل حضوری فعال":"تحویل حضوری غیرفعال");
     $("showStockToggle").checked=st?.show_stock!==false;
     $("optCash").checked=st?.accepts_cash===true;$("optCredit").checked=st?.accepts_credit===true;
-    $("optCheque").checked=st?.accepts_cheque===true;$("optPickup").checked=st?.accepts_store_pickup===true;
+    $("optCheque").checked=st?.accepts_cheque===true;$("optPickup").checked=st?.accepts_store_pickup===true;$("allowReceiptUploadToggle").checked=st?.allow_receipt_upload!==false;
     $("productCount").textContent=products.length;$("orderCount").textContent=orders.length;
     $("pendingCount").textContent=orders.filter(x=>x.order_status==="pending").length;
     renderProducts();renderOrders();renderPayments();renderSellerReport();renderSellerSubscription();
@@ -337,7 +338,8 @@ async function saveStoreOptions(){
     accepts_cash:$("optCash").checked,
     accepts_credit:$("optCredit").checked,
     accepts_cheque:$("optCheque").checked,
-    accepts_store_pickup:$("optPickup").checked
+    accepts_store_pickup:$("optPickup").checked,
+    allow_receipt_upload:$("allowReceiptUploadToggle").checked
   };
   try{
     await request("/rest/v1/stores?id=eq."+storeId,{
