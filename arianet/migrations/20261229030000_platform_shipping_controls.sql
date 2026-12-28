@@ -67,10 +67,10 @@ GRANT EXECUTE ON FUNCTION public.management_set_shipping_methods(jsonb) TO authe
 
 CREATE OR REPLACE VIEW public.public_store_display_settings AS
 SELECT s.id,s.show_stock,s.accepts_cash,s.accepts_credit,s.accepts_cheque,s.accepts_store_pickup,
- coalesce(f.show_phone_button,false) AS show_phone_button,
- coalesce(f.show_whatsapp_button,false) AS show_whatsapp_button,
- coalesce(f.ads_enabled,false) AS ads_enabled,
- CASE WHEN coalesce(f.show_phone_button,false) OR coalesce(f.show_whatsapp_button,false) THEN s.phone ELSE NULL END AS public_phone,
+ false AS show_phone_button,
+ false AS show_whatsapp_button,
+ false AS ads_enabled,
+ NULL::text AS public_phone,
  coalesce(s.allow_receipt_upload,true) AS allow_receipt_upload,
  coalesce(g.shipping_address_enabled,false) AS shipping_address_enabled,
  coalesce(g.shipping_courier_enabled,false) AS shipping_courier_enabled,
@@ -79,7 +79,6 @@ SELECT s.id,s.show_stock,s.accepts_cash,s.accepts_credit,s.accepts_cheque,s.acce
  coalesce(g.shipping_tipax_enabled,false) AS shipping_tipax_enabled,
  coalesce(g.shipping_pickup_enabled,false) AS shipping_pickup_enabled
 FROM public.stores s
-LEFT JOIN public.store_public_features f ON f.store_id=s.id
 CROSS JOIN public.platform_shipping_settings g
 WHERE s.is_active IS TRUE;
 GRANT SELECT ON public.public_store_display_settings TO anon,authenticated;
