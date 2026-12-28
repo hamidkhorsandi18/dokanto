@@ -145,7 +145,7 @@ function headers(extra={}){return {apikey:KEY,Authorization:"Bearer "+(session?.
 async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{...headers(),...(options.headers||{})}});const raw=await r.text();let data;try{data=raw?JSON.parse(raw):null}catch{data=raw}if(!r.ok)throw new Error(data?.message||data?.msg||data?.hint||("خطای سرور: "+r.status));return data}
 function msg(id,text,type="err"){$(id).innerHTML='<div class="msg '+type+'">'+esc(text)+'</div>'}
 async function login(e){e.preventDefault();$("loginMsg").innerHTML="";const identity=$("loginId").value.trim(),password=$("password").value;try{const body=identity.includes("@")?{email:identity,password}:{phone:identity,password};const data=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify(body)});if(!data?.access_token)throw new Error("ورود انجام نشد.");session=data;sessionStorage.setItem("dokanto_management_session",JSON.stringify(data));await enterApp()}catch(error){msg("loginMsg",error.message)}}
-async function enterApp(){const user=await request("/auth/v1/user");if(user?.app_metadata?.dokanto_role!=="platform_admin"){logout();throw new Error("این حساب دسترسی مدیریت مرکزی ندارد. نقش امن platform_admin باید توسط مدیر سامانه برای حساب فعال شود.")}adminUser=user;$("adminLabel").textContent=user.email||user.phone||"مدیر سامانه";$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");await loadStores()}
+async function enterApp(){const user=await request("/auth/v1/user");if(user?.app_metadata?.dokanto_role!=="platform_admin"){logout();throw new Error("این حساب دسترسی مدیریت مرکزی ندارد. نقش امن platform_admin باید توسط مدیر سامانه برای حساب فعال شود.")}adminUser=user;$("adminLabel").textContent=user.email||user.phone||"مدیر سامانه";$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");await loadStores();await loadShippingMethods()}
 async function restore(){try{const raw=sessionStorage.getItem("dokanto_management_session");if(raw){session=JSON.parse(raw);await enterApp()}}catch(error){logout();msg("loginMsg",error.message)}}
 function logout(){session=null;adminUser=null;sessionStorage.removeItem("dokanto_management_session");$("appView").classList.add("hidden");$("logoutBtn").classList.add("hidden");$("loginView").classList.remove("hidden")}
 
@@ -387,7 +387,6 @@ $("logoutBtn").addEventListener("click",logout);
 $("refreshBtn").addEventListener("click",loadStores);
 $("saveMarketplaceSetting").addEventListener("click",saveMarketplaceSetting);
 $("saveShippingMethods").addEventListener("click",saveShippingMethods);
-loadShippingMethods();
 $("searchInput").addEventListener("input",renderStores);
 restore();
 </script>
