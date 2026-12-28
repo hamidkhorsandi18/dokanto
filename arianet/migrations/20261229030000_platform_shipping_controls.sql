@@ -67,11 +67,11 @@ GRANT EXECUTE ON FUNCTION public.management_set_shipping_methods(jsonb) TO authe
 
 CREATE OR REPLACE VIEW public.public_store_display_settings AS
 SELECT s.id,s.show_stock,s.accepts_cash,s.accepts_credit,s.accepts_cheque,s.accepts_store_pickup,
+ coalesce(s.allow_receipt_upload,true) AS allow_receipt_upload,
  false AS show_phone_button,
  false AS show_whatsapp_button,
  false AS ads_enabled,
  NULL::text AS public_phone,
- coalesce(s.allow_receipt_upload,true) AS allow_receipt_upload,
  coalesce(g.shipping_address_enabled,false) AS shipping_address_enabled,
  coalesce(g.shipping_courier_enabled,false) AS shipping_courier_enabled,
  coalesce(g.shipping_dokanto_fleet_enabled,false) AS shipping_dokanto_fleet_enabled,
