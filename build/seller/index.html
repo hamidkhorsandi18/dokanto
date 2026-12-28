@@ -207,7 +207,7 @@ async function loadAll(){
     const [p,o,parts,accounts,balances,subscription,capabilities,salesReport]=await Promise.all([
       request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),
       request("/rest/v1/orders?select=id,customer_name,customer_phone,total_amount,discount_amount,final_amount,payment_status,order_status,fulfillment_method,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100"),
-      request("/rest/v1/order_payment_parts?select=id,order_id,store_id,method,amount,status,created_at,review_note&store_id=eq."+storeId+"&order=created_at.desc"),
+      request("/rest/v1/order_payment_parts?select=id,order_id,store_id,method,amount,status,created_at,review_note&store_id=eq."+storeId+"&order=created_at.desc").catch(()=>[]),
       request("/rest/v1/store_credit_accounts?select=id,customer_name,customer_phone,credit_limit,credit_due_days,is_active,updated_at&store_id=eq."+storeId+"&order=updated_at.desc").then(rows=>({ok:true,rows})).catch(error=>({ok:false,error:error.message})),
       request("/rest/v1/rpc/get_store_credit_balances_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>null),
       request("/rest/v1/rpc/seller_get_store_subscription_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>null),
@@ -218,9 +218,9 @@ async function loadAll(){
     const orderIds=orders.map(x=>x.id);
     const partIds=paymentParts.map(x=>x.id);
     const [items,receipts,chequeRows]=await Promise.all([
-      orderIds.length?request("/rest/v1/order_items?select=order_id,product_name,quantity,unit_price,total_price&order_id=in.("+orderIds.join(",")+")"):Promise.resolve([]),
-      partIds.length?request("/rest/v1/order_payment_receipts?select=order_id,amount,status,submitted_at,payment_part_id,review_note&payment_part_id=in.("+partIds.join(",")+")"):Promise.resolve([]),
-      partIds.length?request("/rest/v1/order_cheques?select=payment_part_id,sayad_id,due_date,issuer_name,status,review_note&payment_part_id=in.("+partIds.join(",")+")"):Promise.resolve([])
+      orderIds.length?request("/rest/v1/order_items?select=order_id,product_name,quantity,unit_price,total_price&order_id=in.("+orderIds.join(",")+")").catch(()=>[]):Promise.resolve([]),
+      partIds.length?request("/rest/v1/order_payment_receipts?select=order_id,amount,status,submitted_at,payment_part_id,review_note&payment_part_id=in.("+partIds.join(",")+")").catch(()=>[]):Promise.resolve([]),
+      partIds.length?request("/rest/v1/order_cheques?select=payment_part_id,sayad_id,due_date,issuer_name,status,review_note&payment_part_id=in.("+partIds.join(",")+")").catch(()=>[]):Promise.resolve([])
     ]);
     orderItems=items||[];paymentReceipts=receipts||[];cheques=chequeRows||[];
     const st=stores.find(x=>x.id===storeId);
