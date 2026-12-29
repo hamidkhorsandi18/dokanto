@@ -1932,7 +1932,7 @@ async function uploadTransferReceipt(token,phone,partId,file){
 }
 function jalaliDateToGregorianISO(input){
   const raw=String(input||"").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/-/g,"/").trim();
-  const m=raw.match(/^(\\d{4})\\/(\\d{1,2})\\/(\\d{1,2})$/);
+  const m=raw.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
   if(!m)throw new Error("تاریخ سررسید را به‌صورت شمسی و با قالب ۱۴۰۵/۱۰/۰۹ وارد کنید.");
   const jy=Number(m[1]),jm=Number(m[2]),jd=Number(m[3]);
   if(jy<1300||jy>1500||jm<1||jm>12||jd<1||jd>(jm<=6?31:jm<=11?30:30))throw new Error("تاریخ شمسی واردشده معتبر نیست.");
