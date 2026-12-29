@@ -1,16 +1,8 @@
 -- Expose only public checkout capability flags for active stores.
 -- Keep the existing view columns first; append the new flags for compatibility.
-CREATE OR REPLACE VIEW public.public_store_display_settings AS
-SELECT
-  s.id,
-  s.show_stock,
-  s.accepts_cash,
-  s.accepts_credit,
-  s.accepts_cheque,
-  s.accepts_store_pickup
-FROM public.stores AS s
-WHERE s.is_active IS TRUE;
-
+-- Preserve the live public_store_display_settings view definition and all existing columns.
+-- This migration only needs to retain its existing SELECT grant; checkout reads
+-- the fulfillment capability directly from stores inside the SECURITY DEFINER RPC.
 GRANT SELECT ON public.public_store_display_settings TO anon, authenticated;
 
 -- Add fulfillment selection without changing the already-live v5 order function.
