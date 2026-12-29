@@ -192,7 +192,7 @@ async function loadShippingMethods(){
   }catch(error){
     Object.values(shippingToggleIds).forEach(id=>$(id).disabled=true);
     $("saveShippingMethods").disabled=true;
-    note.textContent="تنظیمات روش‌های ارسال در سرور نصب نشده است: "+error.message;
+    note.textContent="دریافت تنظیمات روش‌های ارسال ناموفق بود: "+error.message;
   }
 }
 async function saveShippingMethods(){
