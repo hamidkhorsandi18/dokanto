@@ -1108,7 +1108,11 @@ async function loadMarketplaceStores(){
     });
     const rows=await readResponse(response);
     marketplaceStores=Array.isArray(rows)?rows:[];
-    if(!marketplaceStores.length)return;
+    if(!marketplaceStores.length){
+      panel.hidden=true;
+      if(!storeId)await openDefaultStore();
+      return;
+    }
     const categories=[...new Set(marketplaceStores.map(s=>s.business_category||"other"))];
     el("marketplaceCategories").innerHTML=
       '<button type="button" class="marketplace-category active" data-category="all">همه صنف‌ها</button>'+
@@ -1129,6 +1133,26 @@ async function loadMarketplaceStores(){
     marketplaceStores=[];
     panel.hidden=true;
     console.debug("Marketplace directory unavailable:",error.message);
+    // A disabled or unavailable marketplace directory must not leave the
+    // storefront homepage without a catalog.
+    if(!storeId)await openDefaultStore();
+  }
+}
+async function openDefaultStore(){
+  if(storeId)return;
+  try{
+    const response=await fetch(API+"/rest/v1/public_stores?select=id&is_active=eq.true&order=name.asc&limit=1",{
+      headers:{"apikey":API_KEY,"Cache-Control":"no-cache"},
+      cache:"no-store"
+    });
+    const stores=await readResponse(response);
+    const defaultStore=Array.isArray(stores)&&stores.length?stores[0]:null;
+    if(!defaultStore?.id)return;
+    const target=new URL("/",location.href);
+    target.searchParams.set("store_id",defaultStore.id);
+    location.replace(target.toString());
+  }catch(error){
+    console.warn("Default storefront could not be resolved:",error.message);
   }
 }
 function renderMarketplaceStores(){
