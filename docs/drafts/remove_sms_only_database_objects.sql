@@ -1,0 +1,9 @@
+-- DEPRECATED / DO NOT EXECUTE.
+-- This historical draft is unsafe: it drops the entire
+-- public.dokanto_platform_settings table and must never be used.
+-- The reviewed replacement is:
+-- docs/drafts/remove_sms_only_database_objects_reviewed.sql
+--
+-- The replacement preserves the platform settings table and all credit
+-- ledger/account data, and removes only SMS/OTP-specific database objects.
+-- It is still a draft and requires separate approval before execution.

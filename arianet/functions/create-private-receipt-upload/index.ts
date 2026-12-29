@@ -3,11 +3,12 @@
 // The bucket itself remains private; the browser receives only a 2-hour upload URL.
 
 const ALLOWED_ORIGINS = new Set([
-  "https://dokanto-preview.site.arianet.app",
+  "https://dokanto.site.arianet.app",
+  "https://dokanto-patch1-test.site.arianet.app",
   "https://hamidkhorsandi18-patch-1--dokanto.site.arianet.app",
 ]);
 const PROJECT_URL = (Deno.env.get("ARIANET_BAAS_URL") ?? "").replace(/\/+$/, "");
-const SERVICE_KEY = Deno.env.get("DOKANTO_SERVICE_ROLE_KEY");
+const SERVICE_KEY = Deno.env.get("DOKANTO_SERVICE_ROLE_KEY") ?? Deno.env.get("DOKANTO_STORAGE_SECRET_KEY");
 const BUCKET = "dokanto-receipts";
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -144,7 +145,7 @@ Deno.serve(async (req) => {
     const response = await fetch(signEndpoint, {
       method: "POST",
       headers: { ...headers, "content-type": "application/json" },
-      body: JSON.stringify({}),
+      body: JSON.stringify({ upsert: true }),
     });
     const payload = await response.json().catch(() => ({}));
 
@@ -155,10 +156,27 @@ Deno.serve(async (req) => {
       return json({ error: "upload_authorization_failed" }, 502, origin);
     }
 
-    const uploadUrl = new URL(payload.url, `${PROJECT_URL}/storage/v1/`);
+    // Storage may return either a full /storage/v1/... URL or a path
+    // relative to the Storage API root (/object/...). Normalize both forms.
+    const rawUploadUrl = String(payload.url).trim();
+    let uploadUrl: URL;
+    try {
+      if (/^https?:\\/\\//i.test(rawUploadUrl)) {
+        uploadUrl = new URL(rawUploadUrl);
+      } else if (rawUploadUrl.startsWith("/storage/v1/")) {
+        uploadUrl = new URL(rawUploadUrl, PROJECT_URL);
+      } else if (rawUploadUrl.startsWith("/object/")) {
+        uploadUrl = new URL(`/storage/v1${rawUploadUrl}`, PROJECT_URL);
+      } else {
+        uploadUrl = new URL(rawUploadUrl.replace(/^\\/+/, ""), `${PROJECT_URL}/storage/v1/`);
+      }
+    } catch {
+      console.error("Storage returned an invalid upload URL");
+      return json({ error: "upload_authorization_failed" }, 502, origin);
+    }
     const expectedPath = new URL(signEndpoint).pathname;
     if (uploadUrl.origin !== new URL(PROJECT_URL).origin || uploadUrl.pathname !== expectedPath) {
-      console.error("Storage returned an unexpected signed upload URL");
+      console.error("Storage returned an unexpected signed upload URL", uploadUrl.pathname);
       return json({ error: "upload_authorization_failed" }, 502, origin);
     }
     uploadUrl.searchParams.set("token", payload.token);

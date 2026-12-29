@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101d32">
+<title>پنل فروشنده | دکانتو</title>
+<style>
+:root{--navy:#101d32;--navy2:#1b304d;--gold:#d8aa4b;--bg:#f4f6fa;--white:#fff;--text:#263449;--muted:#788394;--line:#e6eaf0;--green:#21845b;--red:#bd4848}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif;line-height:1.8}button,input,textarea,select{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--navy);color:#fff}button.gold{background:var(--gold);color:#172238}button.light{background:#edf1f6;color:var(--navy)}button.status-confirmed{background:#1976d2;color:#fff}button.status-processing{background:#f4c542;color:#3b2b00}button.status-shipped{background:#21845b;color:#fff}button.danger{background:#c62828;color:#fff}button:disabled{opacity:.5;cursor:not-allowed}input,textarea,select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:#fff;color:var(--text);margin:4px 0 12px}label{font-size:13px;font-weight:bold}.hidden{display:none!important}.top{background:var(--navy);color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:5}.brand{font-weight:900;color:var(--gold);font-size:21px}.wrap{max-width:1100px;margin:22px auto;padding:0 14px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 7px 24px #101d3209}.login{max-width:430px;margin:8vh auto}.login h1{margin-top:0;color:var(--navy)}.muted{color:var(--muted);font-size:13px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.stat{background:#f7f8fb;border-radius:12px;padding:14px}.stat b{font-size:22px;display:block;color:var(--navy)}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}.tabs button.active{background:var(--gold);color:#172238}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.item{border:1px solid var(--line);border-radius:12px;padding:13px;margin:9px 0}.item h3{margin:0 0 4px;font-size:16px}.item-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.badge{font-size:12px;background:#eef2f7;color:#34445b;border-radius:20px;padding:3px 9px}.badge.green{background:#e8f6ef;color:var(--green)}.badge.red{background:#fff0f0;color:var(--red)}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.notice{padding:10px 12px;border-radius:10px;background:#fff7e7;color:#76541b;margin:10px 0;font-size:13px}.msg{padding:10px;border-radius:9px;margin:10px 0;font-size:13px}.err{background:#fff0f0;color:var(--red)}.ok{background:#e8f6ef;color:var(--green)}footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
+@media print{body *{visibility:hidden!important}#storeSharePanel,#storeSharePanel *{visibility:visible!important}#storeSharePanel{position:absolute;inset:0;border:0;box-shadow:none}}
+@media(max-width:650px){.grid{grid-template-columns:1fr 1fr}.wrap{margin:14px auto}.panel{padding:14px}.formgrid{grid-template-columns:1fr}.top{padding:11px 13px}.brand{font-size:18px}}
+</style>
+</head>
+<body>
+<header class="top"><div><div class="brand">DOKANTO | دکانتو</div><small>پنل مدیریت فروشگاه</small></div><button id="logoutBtn" class="light hidden" onclick="logout()">خروج</button></header>
+<main class="wrap">
+<section id="loginView" class="panel login">
+<h1>ورود فروشنده</h1><p class="muted">با شماره موبایل یا ایمیل و رمز عبور حساب فروشندگی وارد شوید.</p>
+<form id="loginForm">
+<label>ایمیل یا شماره موبایل</label><input id="loginId" autocomplete="username" required placeholder="ایمیل یا شماره موبایل">
+<label>رمز عبور</label><input id="password" type="password" autocomplete="current-password" required>
+<button class="gold" style="width:100%;margin-top:8px">ورود به پنل</button>
+</form><div id="loginMsg"></div>
+<div class="notice">این پنل فقط اطلاعات فروشگاه‌هایی را نشان می‌دهد که به حساب واردشده تعلق دارند.</div>
+</section>
+<section id="appView" class="hidden">
+<div class="panel">
+<div class="row"><div><h2 style="margin:0">داشبورد فروشنده</h2><div class="muted" id="userLabel"></div></div><button class="light" onclick="loadAll()">به‌روزرسانی</button></div>
+<label for="storeSelect">انتخاب فروشگاه</label><select id="storeSelect" onchange="selectStore()"></select>
+<div id="storeInfo" class="muted"></div>
+<section id="storeProfilePanel" class="item hidden">
+  <h3>ویرایش اطلاعات فروشگاه</h3>
+  <form id="storeProfileForm">
+    <label>نام فروشگاه</label><input id="editStoreName" required maxlength="120">
+    <label>توضیحات</label><textarea id="editStoreDescription" rows="3"></textarea>
+    <label>صنف فروشگاه</label><select id="editStoreCategory" required><option value="beauty">آرایشی و بهداشتی</option><option value="grocery">سوپرمارکت و مواد غذایی</option><option value="clothing">پوشاک</option><option value="mobile">موبایل و لوازم جانبی</option><option value="home">خانه و آشپزخانه</option><option value="digital">لوازم دیجیتال</option><option value="books">کتاب و لوازم‌التحریر</option><option value="health">سلامت و تجهیزات پزشکی</option><option value="food">رستوران و غذا</option><option value="services">خدمات</option><option value="other">سایر صنف‌ها</option></select>
+    <div class="formgrid">
+      <div><label>شماره تماس</label><input id="editStorePhone" inputmode="tel"></div>
+      <div><label>نشانی فروشگاه</label><input id="editStoreAddress"></div>
+    </div>
+    <label>تغییر لوگو (اختیاری)</label><input id="editStoreLogo" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+    <img id="editStoreLogoPreview" class="hidden" alt="پیش‌نمایش لوگو" style="max-width:120px;max-height:120px;object-fit:contain;border-radius:12px;margin:8px 0">
+    <button type="submit" class="light">ذخیره اطلاعات فروشگاه</button><div id="storeProfileMsg"></div>
+  </form>
+</section>
+<div id="storeSharePanel" class="item hidden">
+  <b>لینک و QR فروشگاه</b>
+  <p class="muted">این لینک را برای مشتری بفرستید؛ مشتری بدون نصب برنامه وارد فروشگاه می‌شود.</p>
+  <input id="storePublicLink" readonly>
+  <div class="row">
+    <button type="button" class="light" onclick="copyStoreLink()">کپی لینک</button>
+    <button type="button" class="gold" onclick="window.print()">چاپ QR</button>
+  </div>
+  <img id="storeQr" alt="کد QR فروشگاه" style="display:block;width:190px;height:190px;object-fit:contain;margin:14px auto">
+</div>
+<section id="storeSetupPanel" class="item hidden">
+  <h3>ساخت فروشگاه جدید</h3>
+  <p class="muted">اطلاعات فروشگاه را وارد کنید. مشتریان با لینک اختصاصی فروشگاه می‌توانند بدون ثبت‌نام خرید کنند.</p>
+  <form id="storeForm">
+    <label>نام فروشگاه</label><input id="sName" required maxlength="120">
+    <label>توضیحات</label><textarea id="sDescription" rows="3"></textarea>
+    <label>صنف فروشگاه</label><select id="sCategory" required><option value="beauty">آرایشی و بهداشتی</option><option value="grocery">سوپرمارکت و مواد غذایی</option><option value="clothing">پوشاک</option><option value="mobile">موبایل و لوازم جانبی</option><option value="home">خانه و آشپزخانه</option><option value="digital">لوازم دیجیتال</option><option value="books">کتاب و لوازم‌التحریر</option><option value="health">سلامت و تجهیزات پزشکی</option><option value="food">رستوران و غذا</option><option value="services">خدمات</option><option value="other">سایر صنف‌ها</option></select>
+    <div class="formgrid">
+      <div><label>شماره تماس (اختیاری)</label><input id="sPhone" inputmode="tel"></div>
+      <div><label>نشانی فروشگاه (اختیاری)</label><input id="sAddress"></div>
+    </div>
+    <label>لوگوی فروشگاه (اختیاری)</label>
+    <input id="sLogoFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+    <img id="sLogoPreview" class="hidden" alt="پیش‌نمایش لوگو" style="max-width:120px;max-height:120px;object-fit:contain;border-radius:12px;margin:8px 0">
+    <div class="formgrid">
+      <label><input id="sCash" type="checkbox" style="width:auto"> پرداخت کارت‌به‌کارت</label>
+      <label><input id="sCredit" type="checkbox" style="width:auto"> خرید اعتباری</label>
+      <label><input id="sCheque" type="checkbox" style="width:auto"> پرداخت با چک صیادی</label>
+      <label><input id="sPickup" type="checkbox" style="width:auto"> تحویل حضوری</label>
+    </div>
+    <button class="gold">ساخت فروشگاه</button><div id="storeMsg"></div>
+  </form>
+</section>
+<section id="storeSettingsPanel" class="hidden">
+<div class="item" style="margin-top:14px"><div class="row"><div><b>نمایش تعداد موجودی به مشتری</b><div class="muted">اگر خاموش باشد، تعداد دقیق موجودی در فروشگاه مشتری نمایش داده نمی‌شود؛ کنترل موجودی و رزرو همچنان فعال است.</div></div><label style="display:flex;align-items:center;gap:8px"><input id="showStockToggle" type="checkbox" style="width:auto;margin:0" onchange="saveStockDisplay(this.checked)"> نمایش موجودی</label></div><div id="stockDisplayMsg"></div></div>
+<div class="item">
+  <b>روش‌های پرداخت و دریافت</b>
+  <div class="formgrid" style="margin-top:10px">
+    <label><input id="optCash" type="checkbox" style="width:auto"> پرداخت کارت‌به‌کارت</label>
+    <label><input id="optCredit" type="checkbox" style="width:auto"> خرید اعتباری</label>
+    <label><input id="optCheque" type="checkbox" style="width:auto"> چک صیادی</label>
+    <label><input id="optPickup" type="checkbox" style="width:auto"> تحویل حضوری</label>
+  </div>
+  <div class="item" style="margin-top:12px"><label style="display:flex;align-items:center;gap:8px;font-weight:normal"><input id="allowReceiptUploadToggle" type="checkbox" style="width:auto;margin:0"> فعال بودن ارسال تصویر رسید کارت‌به‌کارت توسط مشتری</label><div class="muted">با خاموش‌کردن این گزینه، بخش کارت‌به‌کارت و ارسال رسید در صفحه مشتری نمایش داده نمی‌شود. روش‌های چک و اعتبار مستقل می‌مانند.</div></div>
+  <button type="button" class="light" onclick="saveStoreOptions()">ذخیره تنظیمات فروشگاه</button>
+  <div id="storeOptionsMsg"></div>
+</div>
+</section>
+</div>
+<section class="item" id="sellerSubscriptionPanel">
+  <div class="row"><div><b>وضعیت اشتراک فروشگاه</b><div id="sellerSubscriptionInfo" class="muted">در حال دریافت وضعیت اشتراک…</div></div><span id="sellerSubscriptionBadge" class="badge">در حال بررسی</span></div>
+</section>
+<div class="grid">
+<div class="stat"><span class="muted">تعداد کالاها</span><b id="productCount">۰</b></div>
+<div class="stat"><span class="muted">کل سفارش‌ها</span><b id="orderCount">۰</b></div>
+<div class="stat"><span class="muted">سفارش‌های در انتظار</span><b id="pendingCount">۰</b></div>
+</div>
+<nav class="tabs">
+<button class="active" data-tab="products" onclick="showTab('products')">کالاها</button>
+<button data-tab="orders" onclick="showTab('orders')">سفارش‌ها</button>
+<button data-tab="payments" onclick="showTab('payments')">پرداخت‌ها و اعتبار</button>
+<button data-tab="reports" onclick="showTab('reports')">گزارش فروش</button>
+<button data-tab="add" onclick="showTab('add')">افزودن کالا</button>
+</nav>
+<section id="productsTab" class="panel"><div class="row"><h2>مدیریت کالاها</h2><button class="gold" onclick="showTab('add')">＋ کالای جدید</button></div><div id="productsList" class="muted">در حال دریافت کالاها…</div></section>
+<section id="ordersTab" class="panel hidden"><h2>سفارش‌های فروشگاه</h2><input id="orderSearch" placeholder="جست‌وجو با نام، موبایل یا کد سفارش"><div id="ordersList" class="muted">در حال دریافت سفارش‌ها…</div></section>
+<section id="reportsTab" class="panel hidden">
+  <h2>گزارش فروش فروشگاه</h2>
+  <p id="reportScope" class="muted">در صورت فعال بودن گزارش امن سرور، آمار از همه سفارش‌های فروشگاه محاسبه می‌شود؛ در غیر این صورت، فقط ۱۰۰ سفارش اخیر نمایش داده می‌شود. مبالغ پرداخت‌نشده در درآمد لحاظ نمی‌شوند.</p>
+  <div class="grid">
+    <div class="stat"><span class="muted">درآمد پرداخت‌شده</span><b id="reportRevenue">۰</b></div>
+    <div class="stat"><span class="muted">سفارش‌های پرداخت‌شده</span><b id="reportPaidOrders">۰</b></div>
+    <div class="stat"><span class="muted">کالاهای کم‌موجودی (۵ یا کمتر)</span><b id="reportLowStock">۰</b></div>
+  </div>
+  <h3 style="margin-top:18px">فروش ماهانه</h3><div id="monthlySalesReport" class="muted">برای نمایش گزارش، اطلاعات سفارش‌ها را به‌روزرسانی کنید.</div>
+  <h3 style="margin-top:18px">کالاهای کم‌موجودی</h3><div id="lowStockReport" class="muted"></div>
+</section>
+<section id="paymentsTab" class="panel hidden">
+  <h2>پرداخت‌ها و دفتر اعتبار</h2>
+  <div id="paymentCapabilityNotice" class="notice">در حال بررسی دسترسی امن عملیات مالی…</div>
+  <h3>اجزای پرداخت سفارش‌ها</h3><div id="paymentActionMsg"></div><div id="paymentPartsList" class="muted">در حال دریافت…</div>
+  <h3>چک‌های صیادی</h3><div id="chequesList" class="muted">در حال دریافت…</div>
+  <h3>حساب‌های اعتباری مشتریان</h3><div id="creditAccountsList" class="muted">در حال دریافت…</div>
+  <section class="item">
+    <h3>ایجاد یا ویرایش حساب اعتباری مشتری</h3>
+    <form id="creditAccountForm">
+      <label>نام مشتری</label><input id="creditCustomerName" required maxlength="120">
+      <label>شماره موبایل</label><input id="creditCustomerPhone" required inputmode="tel">
+      <div class="formgrid">
+        <div><label>سقف اعتبار (تومان)</label><input id="creditLimit" type="number" min="0" step="1" required></div>
+        <div><label>مهلت پرداخت (روز)</label><input id="creditDueDays" type="number" min="1" max="365" step="1" value="30" required></div>
+      </div>
+      <label><input id="creditAccountActive" type="checkbox" style="width:auto"> حساب اعتباری فعال باشد</label>
+      <button type="submit" class="light">ذخیره حساب اعتباری</button><div id="creditAccountMsg"></div>
+    </form>
+  </section>
+  <section class="item">
+    <h3>ثبت بازپرداخت مشتری</h3>
+    <form id="creditRepaymentForm">
+      <label>حساب مشتری</label><select id="repaymentAccount" required><option value="">انتخاب حساب</option></select>
+      <label>مبلغ دریافتی (تومان)</label><input id="repaymentAmount" type="number" min="1" step="1" required>
+      <label>توضیح (اختیاری)</label><input id="repaymentNote" maxlength="250">
+      <button type="submit" class="light">ثبت بازپرداخت</button><div id="repaymentMsg"></div>
+    </form>
+  </section>
+</section>
+<section id="addTab" class="panel hidden"><h2>افزودن کالای جدید</h2><form id="productForm">
+<div class="formgrid"><div><label>نام کالا</label><input id="pName" required maxlength="120"></div><div><label>قیمت (تومان)</label><input id="pPrice" type="number" min="1" required></div><div><label>موجودی</label><input id="pStock" type="number" min="0" value="0" required></div><div><label>درصد تخفیف (اختیاری)</label><input id="pDiscount" type="number" min="0" max="100" value="0"></div></div>
+<label>توضیحات</label><textarea id="pDescription" rows="3"></textarea>
+<label>تصویر کالا (اختیاری)</label>
+<input id="pImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+<div class="muted">از گالری عکس انتخاب کنید یا با دوربین گوشی عکس بگیرید. حداکثر حجم: ۱۰ مگابایت.</div>
+<img id="pImagePreview" class="hidden" alt="پیش‌نمایش تصویر کالا" style="max-width:180px;max-height:180px;object-fit:contain;border-radius:12px;margin:8px 0">
+<label>یا نشانی اینترنتی تصویر</label><input id="pImage" type="url" placeholder="https://...">
+<div class="row"><button id="productSubmitButton" class="gold">ذخیره کالا</button><button id="cancelEditButton" type="button" class="light hidden" onclick="cancelProductEdit()">لغو ویرایش</button></div><div id="productMsg"></div></form></section>
+</section>
+</main>
+<footer>طراحی و توسعه توسط حمیدرضا خرسندی شکیب | DOKANTO</footer>
+<script>
+const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
+const KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
+let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],creditBalances=[],creditBalanceReady=false,editingProductId=null,storeSubscription=null,financeCapabilities=null,sellerSalesReport=null,creditAccountsError=null,paymentReceiptsError=null;
+const $=id=>document.getElementById(id);
+function headers(extra={}){return {apikey:KEY,Authorization:"Bearer "+(session?.access_token||KEY),"Content-Type":"application/json",...extra}}
+async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{...headers(),...(options.headers||{})}});const t=await r.text();let data;try{data=t?JSON.parse(t):null}catch{data=t}if(!r.ok)throw new Error(data?.message||data?.msg||data?.hint||("خطای سرور: "+r.status));return data}
+function message(id,text,type="err"){ $(id).innerHTML='<div class="msg '+type+'">'+escapeHtml(text)+'</div>'}
+function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function login(e){e.preventDefault();$("loginMsg").innerHTML="";const identity=$("loginId").value.trim(),password=$("password").value;try{let body;if(identity.includes("@"))body={email:identity,password};else body={phone:identity,password};const data=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify(body)});if(!data?.access_token)throw new Error("ورود انجام نشد؛ اطلاعات را بررسی کنید.");session=data;sessionStorage.setItem("dokanto_seller_session",JSON.stringify(data));await enterApp()}catch(err){message("loginMsg",err.message)}}
+async function restore(){try{const raw=sessionStorage.getItem("dokanto_seller_session");if(raw){session=JSON.parse(raw);await enterApp()}}catch(e){logout()}}
+async function enterApp(){const u=await request("/auth/v1/user");sellerUserId=u.id;$("userLabel").textContent=u.email||u.phone||"حساب فروشنده";$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");await loadStores()}
+function logout(){session=null;sessionStorage.removeItem("dokanto_seller_session");$("appView").classList.add("hidden");$("logoutBtn").classList.add("hidden");$("loginView").classList.remove("hidden")}
+async function loadStores(){
+  try{
+    stores=await request("/rest/v1/stores?select=id,name,description,phone,address,logo_url,business_category,is_active,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup,show_stock,allow_receipt_upload&order=created_at.desc");
+  }catch(error){
+    stores=await request("/rest/v1/stores?select=id,name,description,phone,address,logo_url,is_active,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup,show_stock&order=created_at.desc");
+    stores=stores.map(st=>({...st,business_category:"other"}));
+  }
+  if(!Array.isArray(stores)||!stores.length){
+    storeId=null;
+    $("storeSelect").innerHTML='<option value="">هنوز فروشگاهی ندارید</option>';
+    $("storeInfo").textContent="برای شروع، اطلاعات فروشگاه خود را ثبت کنید.";
+    $("storeSetupPanel").classList.remove("hidden");
+    $("storeProfilePanel").classList.add("hidden");
+    $("storeSettingsPanel").classList.add("hidden");
+    return;
+  }
+  $("storeSetupPanel").classList.add("hidden");
+  $("storeProfilePanel").classList.remove("hidden");
+  $("storeSettingsPanel").classList.remove("hidden");
+  const preferred="6d28c532-3cb8-4593-867a-f7629b9e3eb0";
+  const previous=storeId;
+  $("storeSelect").innerHTML=stores.map(st=>'<option value="'+st.id+'">'+escapeHtml(st.name||"فروشگاه بدون نام")+(st.is_active?"":" (غیرفعال)")+'</option>').join("");
+  storeId=stores.some(st=>st.id===previous)?previous:(stores.some(st=>st.id===preferred)?preferred:stores[0].id);
+  $("storeSelect").value=storeId;
+  await loadAll();
+}
+async function selectStore(){storeId=$("storeSelect").value;await loadAll()}
+async function loadAll(){
+  if(!storeId)return;
+  try{
+    const [p,o,parts,accounts,balances,subscription,capabilities,salesReport]=await Promise.all([
+      request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),
+      request("/rest/v1/orders?select=id,customer_name,customer_phone,total_amount,discount_amount,final_amount,payment_status,order_status,fulfillment_method,shipping_method,recipient_name,recipient_address,recipient_phone,recipient_postal_code,shipping_address,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100"),
+      request("/rest/v1/order_payment_parts?select=id,order_id,store_id,method,amount,status,created_at,review_note&store_id=eq."+storeId+"&order=created_at.desc").catch(()=>[]),
+      request("/rest/v1/store_credit_accounts?select=id,customer_name,customer_phone,credit_limit,credit_due_days,is_active,updated_at&store_id=eq."+storeId+"&order=updated_at.desc").then(rows=>({ok:true,rows})).catch(error=>({ok:false,error:error.message})),
+      request("/rest/v1/rpc/get_store_credit_balances_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>null),
+      request("/rest/v1/rpc/seller_get_store_subscription_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>null),
+      request("/rest/v1/rpc/seller_get_finance_capabilities_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>null),
+      request("/rest/v1/rpc/seller_get_sales_report_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId,p_months:6})}).catch(()=>null),
+    ]);
+    products=p||[];orders=o||[];paymentParts=parts||[];creditAccounts=accounts?.ok?accounts.rows||[]:[];creditAccountsError=accounts?.ok?null:(accounts?.error||'دریافت حساب‌های اعتباری ممکن نشد.');financeCapabilities=capabilities||null;creditBalanceReady=Array.isArray(balances)&&financeCapabilities?.balances===true;creditBalances=creditBalanceReady?balances:[];storeSubscription=Array.isArray(subscription)?subscription[0]||null:subscription||null;sellerSalesReport=salesReport&&typeof salesReport==="object"?salesReport:null;
+    const orderIds=orders.map(x=>x.id);
+    const partIds=paymentParts.map(x=>x.id);
+    const [items,receipts,chequeRows]=await Promise.all([
+      orderIds.length?request("/rest/v1/order_items?select=order_id,product_name,quantity,unit_price,total_price&order_id=in.("+orderIds.join(",")+")").catch(()=>[]):Promise.resolve([]),
+      partIds.length?request("/rest/v1/order_payment_receipts?select=id,order_id,amount,status,submitted_at,payment_part_id,review_note&payment_part_id=in.("+partIds.join(",")+")").then(rows=>({ok:true,rows})).catch(error=>({ok:false,error:error.message})):Promise.resolve({ok:true,rows:[]}),
+      Promise.resolve([])
+    ]);
+    orderItems=items||[];paymentReceipts=receipts?.ok?receipts.rows||[]:[];paymentReceiptsError=receipts?.ok?null:(receipts?.error||"خطای نامشخص در دریافت رسیدها");cheques=[];
+    const st=stores.find(x=>x.id===storeId);
+    $("editStoreName").value=st?.name||"";$("editStoreDescription").value=st?.description||"";$("editStoreCategory").value=st?.business_category||"other";
+    $("editStorePhone").value=st?.phone||"";$("editStoreAddress").value=st?.address||"";$("editStoreCategory").value=st?.business_category||"other";
+    updateStoreShareLink();
+    $("storeInfo").textContent=(st?.description||"")+" · "+(st?.accepts_store_pickup?"تحویل حضوری فعال":"تحویل حضوری غیرفعال");
+    $("showStockToggle").checked=st?.show_stock!==false;
+    $("optCash").checked=st?.accepts_cash===true;$("optCredit").checked=st?.accepts_credit===true;
+    $("optCheque").checked=st?.accepts_cheque===true;$("optPickup").checked=st?.accepts_store_pickup===true;$("allowReceiptUploadToggle").checked=st?.allow_receipt_upload!==false;
+    $("productCount").textContent=products.length;$("orderCount").textContent=orders.length;
+    $("pendingCount").textContent=orders.filter(x=>x.order_status==="pending").length;
+    renderProducts();renderOrders();renderPayments();renderSellerReport();renderSellerSubscription();
+  }catch(e){
+    const errText="خطا در دریافت اطلاعات فروشگاه: "+(e?.message||String(e));
+    $("productsList").textContent=errText;$("ordersList").textContent=errText;
+    $("paymentPartsList").textContent=errText;
+    $("productCount").textContent="—";$("orderCount").textContent="—";$("pendingCount").textContent="—";
+  }
+}
+function updateStoreShareLink(){
+  if(!storeId)return;
+  const url=new URL("/",location.origin);
+  url.searchParams.set("store_id",storeId);
+  const value=url.toString();
+  $("storePublicLink").value=value;
+  $("storeQr").src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&data="+encodeURIComponent(value);
+  $("storeSharePanel").classList.remove("hidden");
+}
+async function copyStoreLink(){
+  const field=$("storePublicLink");
+  try{
+    if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(field.value);return;}
+  }catch(e){}
+  field.focus();field.select();field.setSelectionRange(0,field.value.length);
+  try{document.execCommand("copy")}catch(e){}
+}
+function money(v){return Number(v||0).toLocaleString("fa-IR")+" تومان"}
+function renderProducts(){
+  $("productsList").innerHTML=products.length?products.map(p=>`
+    <article class="item">
+      <div class="row" style="align-items:flex-start">
+        <div style="display:flex;gap:12px;align-items:center;min-width:0">
+          ${p.image_url?`<img src="${escapeHtml(p.image_url)}" alt="" loading="lazy" style="width:68px;height:68px;object-fit:cover;border-radius:10px">`:""}
+          <div><h3>${escapeHtml(p.name)}</h3>
+            <span class="badge ${p.is_active?"green":"red"}">${p.is_active?"فعال":"غیرفعال"}</span>
+          </div>
+        </div>
+      </div>
+      <div>${money(p.price)} · موجودی: ${Number(p.stock).toLocaleString("fa-IR")}</div>
+      <div class="muted">${escapeHtml(p.description||"بدون توضیحات")}</div>
+      <div class="item-actions">
+        <button type="button" class="light edit-product-btn" data-product-id="${escapeHtml(p.id)}">ویرایش کالا</button>
+        <button type="button" class="light toggle-product-btn" data-product-id="${escapeHtml(p.id)}" data-active="${!p.is_active}">${p.is_active?"غیرفعال‌کردن":"فعال‌کردن"}</button>
+      </div>
+    </article>
+  `).join(""):'هنوز کالایی ثبت نشده است.';
+  $("productsList").querySelectorAll(".toggle-product-btn").forEach(button=>{
+    button.addEventListener("click",()=>toggleProduct(button.dataset.productId,button.dataset.active==="true"));
+  });
+  $("productsList").querySelectorAll(".edit-product-btn").forEach(button=>{
+    button.addEventListener("click",()=>startEditProduct(button.dataset.productId));
+  });
+}
+const statusFa={pending:"در انتظار بررسی",confirmed:"تأیید شده",processing:"در حال آماده‌سازی",ready_for_pickup:"آماده تحویل حضوری",shipped:"ارسال شده",delivered:"تحویل شده",cancelled:"لغو شده"};
+const paymentFa={pending:"پرداخت نشده",submitted:"رسید ارسال شده؛ در انتظار بررسی",paid:"پرداخت تأیید شده",rejected:"پرداخت رد شده"};
+function paymentLabel(value){const key=String(value??"").trim().toLowerCase();if(key==="pending")return "پرداخت نشده";if(key==="submitted")return "رسید ارسال شده؛ در انتظار بررسی";if(key==="paid")return "پرداخت تأیید شده";if(key==="rejected")return "پرداخت رد شده";return "وضعیت پرداخت نامشخص";}
+function renderOrders(){
+  const query=($("orderSearch")?.value||"").trim().toLowerCase();
+  const filtered=orders.filter(o=>
+    !query||
+    String(o.customer_name||"").toLowerCase().includes(query)||
+    String(o.customer_phone||"").toLowerCase().includes(query)||
+    String(o.id||"").toLowerCase().includes(query)
+  );
+  $("ordersList").innerHTML=filtered.length?filtered.map(o=>{
+    const lines=orderItems.filter(item=>item.order_id===o.id);
+    const lineHtml=lines.length?'<div class="muted" style="margin-top:8px"><b>اقلام سفارش:</b><ul style="margin:4px 0;padding-right:20px">'+lines.map(item=>'<li>'+escapeHtml(item.product_name)+' × '+Number(item.quantity).toLocaleString("fa-IR")+' — '+money(item.total_price)+'</li>').join("")+'</ul></div>':'';
+    return '<article class="item">'+
+      '<div class="row"><h3>سفارش '+escapeHtml(o.id.slice(0,8))+'</h3><span class="badge '+statusBadgeClass(o.order_status)+'">'+escapeHtml(statusFa[o.order_status]||o.order_status)+'</span></div>'+
+      '<div>'+escapeHtml(o.customer_name)+' · '+escapeHtml(o.customer_phone)+'</div>'+
+      lineHtml+
+      '<div>جمع کالاها: '+money(o.total_amount)+' · تخفیف: '+money(o.discount_amount)+'</div>'+
+      '<div><b>مبلغ نهایی: '+money(o.final_amount)+'</b> · '+(o.fulfillment_method==="store_pickup"?"تحویل حضوری":({address:"ارسال به آدرس",courier:"ارسال با پیک",dokanto_fleet:"ارسال با ناوگان دکانتو",post:"ارسال با پست",tipax:"ارسال با تیپاکس"}[o.shipping_method]||"ارسال"))+'</div>'+
+      (o.fulfillment_method==="store_pickup"?"":'<div class="muted">آدرس: '+escapeHtml(o.shipping_address||"ثبت نشده")+'</div>')+
+      (o.shipping_method==="post"||o.shipping_method==="tipax"?'<div class="muted"><b>اطلاعات گیرنده:</b> '+escapeHtml(o.recipient_name||"")+' · '+escapeHtml(o.recipient_phone||"")+' · کد پستی: '+escapeHtml(o.recipient_postal_code||"")+'<br>آدرس مقصد: '+escapeHtml(o.recipient_address||"")+'</div>':"")+
+      '<div class="muted">پرداخت: '+escapeHtml(paymentLabel(o.payment_status))+' · '+new Date(o.created_at).toLocaleString("fa-IR")+'</div>'+
+      '<div class="item-actions">'+orderActions(o)+'</div>'+
+    '</article>';
+  }).join(""):'سفارشی مطابق جست‌وجو پیدا نشد.';
+}
+function statusBadgeClass(status){return ({confirmed:"status-confirmed",processing:"status-processing",shipped:"status-shipped",cancelled:"red",delivered:"green",ready_for_pickup:"green"})[status]||""}
+function orderActions(o){const opts={pending:[["confirmed","تأیید سفارش"],["cancelled","لغو"]],confirmed:[["processing","شروع آماده‌سازی"],["cancelled","لغو"]],processing:o.fulfillment_method==="store_pickup"?[["ready_for_pickup","آماده تحویل"],["cancelled","لغو"]]:[["shipped","ثبت ارسال"],["cancelled","لغو"]],ready_for_pickup:[["delivered","تحویل شد"],["cancelled","لغو"]],shipped:[["delivered","تحویل شد"]]};return (opts[o.order_status]||[]).map(x=>'<button class="'+(x[0]==="cancelled"?"danger":x[0]==="confirmed"?"status-confirmed":x[0]==="processing"?"status-processing":x[0]==="shipped"?"status-shipped":"light")+'" onclick="changeStatus(\''+o.id+'\',\''+x[0]+'\')">'+x[1]+'</button>').join("")}
+async function changeStatus(id,status){
+  let reason=null;
+  if(status==="cancelled"){
+    const answer=prompt("دلیل لغو سفارش (اختیاری):","");
+    if(answer===null)return;
+    reason=answer.trim()||null;
+  }
+  try{
+    await request("/rest/v1/rpc/update_order_status",{
+      method:"POST",
+      body:JSON.stringify({p_order_id:id,p_new_status:status,p_reason:reason})
+    });
+    await loadAll();
+  }catch(e){
+    const box=$("ordersList");let note=$("ordersError");
+    if(!note){note=document.createElement("div");note.id="ordersError";note.className="msg err";box.prepend(note)}
+    note.textContent=e.message||"تغییر وضعیت سفارش انجام نشد.";
+  }
+}
+async function saveStockDisplay(enabled){try{await request("/rest/v1/stores?id=eq."+storeId,{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({show_stock:enabled})});const st=stores.find(x=>x.id===storeId);if(st)st.show_stock=enabled;message("stockDisplayMsg",enabled?"نمایش تعداد موجودی برای مشتریان فعال شد.":"نمایش تعداد موجودی برای مشتریان غیرفعال شد.","ok")}catch(e){$("showStockToggle").checked=!enabled;message("stockDisplayMsg",e.message)}}
+async function saveStoreOptions(){
+  if(!storeId)return;
+  const values={
+    accepts_cash:$("optCash").checked,
+    accepts_credit:$("optCredit").checked,
+    accepts_cheque:$("optCheque").checked,
+    accepts_store_pickup:$("optPickup").checked,
+    allow_receipt_upload:$("allowReceiptUploadToggle").checked
+  };
+  try{
+    await request("/rest/v1/stores?id=eq."+storeId,{
+      method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(values)
+    });
+    const st=stores.find(x=>x.id===storeId);if(st)Object.assign(st,values);
+    message("storeOptionsMsg","تنظیمات روش‌های پرداخت و دریافت ذخیره شد.","ok");
+    $("storeInfo").textContent="تنظیمات فروشگاه به‌روزرسانی شد.";
+  }catch(error){message("storeOptionsMsg",error.message)}
+}
+async function toggleProduct(id,active){try{await request("/rest/v1/products?id=eq."+id,{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({is_active:active})});await loadAll()}catch(e){alert(e.message)}}
+async function uploadProductImage(file){
+  if(!sellerUserId)throw new Error("شناسه حساب فروشنده پیدا نشد؛ دوباره وارد شوید.");
+  const allowed={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"};
+  const ext=allowed[file.type];
+  if(!ext)throw new Error("فرمت تصویر باید JPG، PNG، WEBP یا GIF باشد.");
+  if(file.size<1||file.size>10*1024*1024)throw new Error("حجم تصویر باید کمتر از ۱۰ مگابایت باشد.");
+  const path=sellerUserId+"/"+storeId+"/"+crypto.randomUUID()+"."+ext;
+  const encodedPath=path.split("/").map(encodeURIComponent).join("/");
+  const response=await fetch(API+"/storage/v1/object/dokanto-products/"+encodedPath,{
+    method:"POST",
+    headers:{apikey:KEY,Authorization:"Bearer "+session.access_token,"Content-Type":file.type,"x-upsert":"false"},
+    body:file
+  });
+  const raw=await response.text();
+  if(!response.ok){
+    let detail=raw;try{const j=JSON.parse(raw);detail=j.message||j.error||j.msg||raw}catch{}
+    throw new Error("بارگذاری تصویر ناموفق بود: "+detail);
+  }
+  return API+"/storage/v1/object/public/dokanto-products/"+encodedPath;
+}
+async function saveStoreProfile(e){
+  e.preventDefault();$("storeProfileMsg").innerHTML="";
+  const button=$("storeProfileForm").querySelector("button");
+  button.disabled=true;button.textContent="در حال ذخیره…";
+  try{
+    const st=stores.find(x=>x.id===storeId);
+    const file=$("editStoreLogo").files?.[0];
+    const logoUrl=file?await uploadStoreLogo(file):(st?.logo_url||null);
+    const payload={
+      name:$("editStoreName").value.trim(),
+      description:$("editStoreDescription").value.trim()||null,
+      business_category:$("editStoreCategory").value,
+      phone:$("editStorePhone").value.trim()||null,
+      address:$("editStoreAddress").value.trim()||null,
+      logo_url:logoUrl
+    };
+    try{
+      await request("/rest/v1/stores?id=eq."+storeId,{
+        method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(payload)
+      });
+    }catch(error){
+      if(!String(error.message).toLowerCase().includes("business_category"))throw error;
+      const legacyPayload={...payload};delete legacyPayload.business_category;
+      await request("/rest/v1/stores?id=eq."+storeId,{
+        method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(legacyPayload)
+      });
+    }
+    message("storeProfileMsg","اطلاعات فروشگاه ذخیره شد.","ok");
+    await loadStores();
+  }catch(error){message("storeProfileMsg",error.message)}
+  finally{button.disabled=false;button.textContent="ذخیره اطلاعات فروشگاه"}
+}
+async function uploadStoreLogo(file){
+  if(!sellerUserId)throw new Error("شناسه حساب فروشنده پیدا نشد؛ دوباره وارد شوید.");
+  const allowed={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"};
+  const ext=allowed[file.type];
+  if(!ext)throw new Error("فرمت لوگو باید JPG، PNG، WEBP یا GIF باشد.");
+  if(file.size<1||file.size>10*1024*1024)throw new Error("حجم لوگو باید کمتر از ۱۰ مگابایت باشد.");
+  const path=sellerUserId+"/store-logos/"+crypto.randomUUID()+"."+ext;
+  const encoded=path.split("/").map(encodeURIComponent).join("/");
+  const response=await fetch(API+"/storage/v1/object/dokanto-products/"+encoded,{
+    method:"POST",
+    headers:{apikey:KEY,Authorization:"Bearer "+session.access_token,"Content-Type":file.type,"x-upsert":"false"},
+    body:file
+  });
+  const raw=await response.text();
+  if(!response.ok){
+    let detail=raw;try{const j=JSON.parse(raw);detail=j.message||j.error||j.msg||raw}catch{}
+    throw new Error("بارگذاری لوگو ناموفق بود: "+detail);
+  }
+  return API+"/storage/v1/object/public/dokanto-products/"+encoded;
+}
+async function createStore(e){
+  e.preventDefault();$("storeMsg").innerHTML="";
+  const button=$("storeForm").querySelector("button");
+  button.disabled=true;button.textContent="در حال ساخت فروشگاه…";
+  try{
+    const file=$("sLogoFile").files?.[0];
+    const logoUrl=file?await uploadStoreLogo(file):null;
+    const payload={
+      name:$("sName").value.trim(),
+      description:$("sDescription").value.trim()||null,
+      business_category:$("sCategory").value,
+      phone:$("sPhone").value.trim()||null,
+      address:$("sAddress").value.trim()||null,
+      logo_url:logoUrl,
+      accepts_cash:$("sCash").checked,
+      accepts_credit:$("sCredit").checked,
+      accepts_cheque:$("sCheque").checked,
+      accepts_store_pickup:$("sPickup").checked,
+      is_active:true
+    };
+    try{
+      await request("/rest/v1/stores",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify(payload)});
+    }catch(error){
+      if(!String(error.message).toLowerCase().includes("business_category"))throw error;
+      const legacyPayload={...payload};delete legacyPayload.business_category;
+      await request("/rest/v1/stores",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify(legacyPayload)});
+    }
+    message("storeMsg","فروشگاه ساخته شد.","ok");
+    $("storeForm").reset();$("sLogoPreview").classList.add("hidden");
+    await loadStores();
+  }catch(error){message("storeMsg",error.message)}
+  finally{button.disabled=false;button.textContent="ساخت فروشگاه"}
+}
+function startEditProduct(id){
+  const p=products.find(item=>item.id===id);if(!p)return;
+  editingProductId=id;
+  $("pName").value=p.name||"";
+  $("pPrice").value=p.price||"";
+  $("pStock").value=p.stock??0;
+  $("pDiscount").value=p.discount_percent??0;
+  $("pDescription").value=p.description||"";
+  $("pImage").value=p.image_url||"";
+  $("pImageFile").value="";
+  $("pImagePreview").classList.add("hidden");
+  $("productSubmitButton").textContent="ذخیره تغییرات";
+  $("cancelEditButton").classList.remove("hidden");
+  $("productMsg").innerHTML="";
+  showTab("add");
+  $("productForm").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function cancelProductEdit(){
+  editingProductId=null;
+  $("productForm").reset();$("pStock").value=0;$("pDiscount").value=0;
+  $("pImagePreview").classList.add("hidden");
+  $("productSubmitButton").textContent="ذخیره کالا";
+  $("cancelEditButton").classList.add("hidden");
+  $("productMsg").innerHTML="";
+}
+async function addProduct(e){
+  e.preventDefault();$("productMsg").innerHTML="";
+  const wasEditing=!!editingProductId;
+  const submit=$("productSubmitButton");
+  submit.disabled=true;submit.textContent="در حال ذخیره…";
+  try{
+    const file=$("pImageFile").files?.[0];
+    const current=editingProductId?products.find(p=>p.id===editingProductId):null;
+    const imageUrl=file?await uploadProductImage(file):($("pImage").value.trim()||current?.image_url||null);
+    const payload={
+      store_id:storeId,
+      name:$("pName").value.trim(),
+      price:Number($("pPrice").value),
+      stock:Number($("pStock").value),
+      discount_percent:Number($("pDiscount").value||0),
+      description:$("pDescription").value.trim()||null,
+      image_url:imageUrl,
+      is_active:current?current.is_active:true
+    };
+    if(editingProductId){
+      await request("/rest/v1/products?id=eq."+editingProductId+"&store_id=eq."+storeId,{
+        method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(payload)
+      });
+    }else{
+      await request("/rest/v1/products",{
+        method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify(payload)
+      });
+    }
+    cancelProductEdit();
+    message("productMsg",wasEditing?"تغییرات کالا ذخیره شد.":"کالا با موفقیت ثبت شد.","ok");
+    await loadAll();showTab("products");
+  }catch(error){message("productMsg",error.message)}
+  finally{submit.disabled=false;submit.textContent=editingProductId?"ذخیره تغییرات":"ذخیره کالا";}
+}
+function renderPayments(){
+  const capabilityNotice=$("paymentCapabilityNotice");
+  if(capabilityNotice){
+    const caps=financeCapabilities||{};
+    const ready=[caps.review_payment,caps.cheque_status,caps.credit_account,caps.credit_repayment,caps.balances].filter(Boolean).length;
+    capabilityNotice.textContent=ready===5
+      ?"همه قابلیت‌های امن مالی شناسایی شدند."
+      :"بخشی از توابع امن مالی هنوز روی سرور فعال نیست؛ فقط عملیات دارای تابع تأییدشده فعال خواهد بود ("+ready+" از ۵).";
+  }
+  const creditAccountSubmit=$("creditAccountForm")?.querySelector('button[type="submit"]');
+  const creditRepaymentSubmit=$("creditRepaymentForm")?.querySelector('button[type="submit"]');
+  if(creditAccountSubmit)creditAccountSubmit.disabled=financeCapabilities?.credit_account!==true;
+  if(creditRepaymentSubmit)creditRepaymentSubmit.disabled=financeCapabilities?.credit_repayment!==true;
+  const method={transfer:"کارت‌به‌کارت",cheque:"چک صیادی",store_credit:"اعتبار فروشگاه"};
+  const status={pending:"در انتظار بررسی",submitted:"ارسال شده",approved:"تأیید شده",accepted:"تأیید شده و در انتظار وصول",rejected:"رد شده",due:"سررسیدنشده",settled:"تسویه‌شده",cleared:"وصول‌شده",bounced:"برگشت‌خورده",cancelled:"لغوشده"};
+  if(paymentReceiptsError){message("paymentActionMsg","اطلاعات رسیدها بارگذاری نشد: "+paymentReceiptsError+" · دسترسی خواندن رسیدها را بررسی کنید.");}
+  $("paymentPartsList").innerHTML=paymentParts.length?paymentParts.map(part=>{
+    const order=orders.find(o=>o.id===part.order_id);
+    const receipt=paymentReceipts.find(r=>r.payment_part_id===part.id&&r.status==="pending");
+    const cheque=cheques.find(c=>c.payment_part_id===part.id);
+    let actions="";
+    if(financeCapabilities?.review_payment===true&&part.method==="transfer"&&part.status==="submitted"&&receipt){
+      actions='<button type="button" class="light review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="approve">تأیید رسید</button><button type="button" class="danger review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="reject">رد رسید</button>';
+    }else if(financeCapabilities?.review_payment===true&&part.method==="cheque"&&part.status==="pending"&&cheque?.status==="submitted"){
+      actions='<button type="button" class="light review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="approve">تأیید چک</button><button type="button" class="danger review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="reject">رد چک</button>';
+    }else if(financeCapabilities?.cheque_status===true&&part.method==="cheque"&&part.status==="due"&&cheque?.status==="accepted"){
+      actions='<button type="button" class="light cheque-status-btn" data-id="'+escapeHtml(part.id)+'" data-status="cleared">ثبت وصول چک</button><button type="button" class="danger cheque-status-btn" data-id="'+escapeHtml(part.id)+'" data-status="bounced">ثبت برگشت چک</button>';
+    }else if(financeCapabilities?.review_payment===true&&part.method==="store_credit"&&part.status==="pending"){
+      actions='<button type="button" class="light review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="approve">تأیید اعتبار</button><button type="button" class="danger review-part-btn" data-id="'+escapeHtml(part.id)+'" data-decision="reject">رد اعتبار</button>';
+    }
+    return '<article class="item"><div class="row"><b>'+escapeHtml(method[part.method]||part.method)+'</b><span class="badge">'+escapeHtml(status[part.status]||part.status)+'</span></div>'+
+      '<div>سفارش: '+escapeHtml(String(part.order_id).slice(0,8))+' · '+escapeHtml(order?.customer_name||"")+'</div>'+
+      '<div><b>'+money(part.amount)+'</b></div>'+
+      (receipt?'<div class="muted">رسید خصوصی: '+escapeHtml(status[receipt.status]||receipt.status)+' · '+new Date(receipt.submitted_at).toLocaleString("fa-IR")+' <button type="button" class="light receipt-open-btn" data-receipt-id="'+escapeHtml(receipt.id)+'">مشاهده رسید</button></div>':"")+
+      (cheque?'<div class="muted">چک صیادی: '+escapeHtml(cheque.sayad_id)+' · سررسید '+escapeHtml(cheque.due_date)+'</div>':"")+
+      (part.review_note?'<div class="muted">یادداشت: '+escapeHtml(part.review_note)+'</div>':"")+
+      (actions?'<div class="item-actions">'+actions+'</div>':"")+
+    '</article>';
+  }).join(""):'هنوز جزء پرداختی ثبت نشده است.';
+  $("chequesList").innerHTML=cheques.length?cheques.map(ch=>{
+    const part=paymentParts.find(p=>p.id===ch.payment_part_id);
+    return '<article class="item"><b>شناسه صیادی: '+escapeHtml(ch.sayad_id)+'</b>'+
+      '<div>مبلغ: '+money(part?.amount)+' · سررسید: '+escapeHtml(ch.due_date)+'</div>'+
+      '<div class="muted">وضعیت: '+escapeHtml(status[ch.status]||ch.status)+'</div>'+
+      (ch.review_note?'<div class="muted">یادداشت: '+escapeHtml(ch.review_note)+'</div>':"")+
+    '</article>';
+  }).join(""):'چکی ثبت نشده است.';
+  $("creditAccountsList").innerHTML=creditAccountsError?("دسترسی مستقیم به فهرست حساب‌های اعتباری مجاز نیست: "+escapeHtml(creditAccountsError)+"؛ سایر بخش‌های داشبورد بدون توقف بارگذاری شده‌اند."):creditAccounts.length?creditAccounts.map(account=>{
+    const balance=creditBalances.find(row=>row.account_id===account.id)||{};
+    return '<article class="item"><div class="row"><b>'+escapeHtml(account.customer_name)+'</b><span class="badge '+(account.is_active?"green":"red")+'">'+(account.is_active?"فعال":"غیرفعال")+'</span></div>'+
+      '<div>'+escapeHtml(account.customer_phone)+'</div>'+
+      '<div>سقف اعتبار: '+money(account.credit_limit)+' · مهلت: '+Number(account.credit_due_days||30)+' روز</div>'+
+      (creditBalanceReady?'<div>مانده بدهی: '+money(balance.balance||0)+' · بدهی سررسیدگذشته: '+money(balance.overdue||0)+'</div>'+
+      '<div class="muted">رزرو فعال: '+money(balance.reserved||0)+' · اعتبار قابل استفاده: '+money(balance.available||0)+'</div>':'<div class="muted">گزارش مانده اعتبار پس از فعال‌شدن توابع مالی سرور نمایش داده می‌شود.</div>')+'</article>';
+  }).join(""):'حساب اعتباری برای این فروشگاه ثبت نشده است.';
+  $("repaymentAccount").innerHTML='<option value="">انتخاب حساب</option>'+creditAccounts.map(a=>'<option value="'+escapeHtml(a.id)+'">'+escapeHtml(a.customer_name)+' · '+escapeHtml(a.customer_phone)+'</option>').join("");
+  $("paymentPartsList").querySelectorAll(".review-part-btn").forEach(button=>{
+    button.addEventListener("click",()=>reviewPaymentPart(button.dataset.id,button.dataset.decision));
+  });
+  $("paymentPartsList").querySelectorAll(".receipt-open-btn").forEach(button=>{
+    button.addEventListener("click",()=>openPrivateReceipt(button.dataset.receiptId));
+  });
+  $("paymentPartsList").querySelectorAll(".cheque-status-btn").forEach(button=>{
+    button.addEventListener("click",()=>setChequeStatus(button.dataset.id,button.dataset.status));
+  });
+}
+async function openPrivateReceipt(id){
+  const tab=window.open("about:blank","_blank");
+  try{
+    const result=await request("/functions/v1/create-private-receipt-download",{
+      method:"POST",body:JSON.stringify({receipt_id:id})
+    });
+    if(!result?.download_url)throw new Error("پیوند امن مشاهده رسید دریافت نشد.");
+    if(tab)tab.location.href=result.download_url;
+    else message("paymentActionMsg","مرورگر پنجره جدید را مسدود کرد؛ اجازه بازشدن پنجره را فعال کنید.");
+  }catch(error){
+    if(tab)tab.close();
+    message("paymentActionMsg",error.message);
+  }
+}
+async function reviewPaymentPart(id,decision){
+  const note=prompt(decision==="approve"?"توضیح تأیید (اختیاری)":"دلیل رد (اختیاری)","") ;
+  if(note===null)return;
+  try{
+    await request("/rest/v1/rpc/review_order_payment_part_v1",{
+      method:"POST",
+      body:JSON.stringify({p_payment_part_id:id,p_decision:decision,p_review_note:note.trim()||null})
+    });
+    message("paymentActionMsg","بررسی جزء پرداخت ثبت شد.","ok");
+    await loadAll();
+  }catch(error){
+    await loadAll().catch(()=>{});
+    message("paymentActionMsg",error.message);
+  }
+}
+async function setChequeStatus(id,status){
+  const note=prompt(status==="cleared"?"توضیح وصول چک (اختیاری)":"توضیح برگشت چک (اختیاری)","") ;
+  if(note===null)return;
+  try{
+    await request("/rest/v1/rpc/mark_order_cheque_status_v1",{
+      method:"POST",
+      body:JSON.stringify({p_payment_part_id:id,p_new_status:status,p_review_note:note.trim()||null})
+    });
+    message("paymentActionMsg","وضعیت چک ثبت شد.","ok");
+    await loadAll();
+  }catch(error){message("paymentActionMsg",error.message)}
+}
+
+function creditRepaymentRequestId(accountId,amount,note){
+  const key="dokanto_credit_repayment_"+accountId;
+  const fingerprint=String(amount)+"|"+String(note||"");
+  try{
+    const saved=JSON.parse(localStorage.getItem(key)||"null");
+    if(saved&&saved.fingerprint===fingerprint&&saved.id)return saved.id;
+  }catch(e){}
+  const id=crypto.randomUUID();
+  try{localStorage.setItem(key,JSON.stringify({fingerprint,id}))}catch(e){}
+  return id;
+}
+async function saveCreditAccount(e){
+  e.preventDefault();$("creditAccountMsg").innerHTML="";
+  const button=$("creditAccountForm").querySelector("button");
+  button.disabled=true;button.textContent="در حال ذخیره…";
+  try{
+    const result=await request("/rest/v1/rpc/upsert_store_credit_account_v1",{
+      method:"POST",
+      body:JSON.stringify({
+        p_store_id:storeId,
+        p_customer_name:$("creditCustomerName").value.trim(),
+        p_customer_phone:$("creditCustomerPhone").value.trim(),
+        p_credit_limit:Number($("creditLimit").value),
+        p_credit_due_days:Number($("creditDueDays").value),
+        p_is_active:$("creditAccountActive").checked
+      })
+    });
+    message("creditAccountMsg","حساب اعتباری ذخیره شد.","ok");
+    $("creditAccountForm").reset();$("creditDueDays").value=30;
+    await loadAll();
+  }catch(error){message("creditAccountMsg",error.message)}
+  finally{button.disabled=false;button.textContent="ذخیره حساب اعتباری"}
+}
+async function recordCreditRepayment(e){
+  e.preventDefault();$("repaymentMsg").innerHTML="";
+  const accountId=$("repaymentAccount").value;
+  const amount=Number($("repaymentAmount").value);
+  const note=$("repaymentNote").value.trim()||null;
+  if(!accountId||!Number.isSafeInteger(amount)||amount<=0){
+    message("repaymentMsg","حساب و مبلغ صحیح را وارد کنید.");return;
+  }
+  const button=$("creditRepaymentForm").querySelector("button");
+  button.disabled=true;button.textContent="در حال ثبت…";
+  try{
+    const requestId=creditRepaymentRequestId(accountId,amount,note);
+    await request("/rest/v1/rpc/record_store_credit_repayment_v1",{
+      method:"POST",
+      body:JSON.stringify({p_account_id:accountId,p_amount:amount,p_request_id:requestId,p_note:note})
+    });
+    try{localStorage.removeItem("dokanto_credit_repayment_"+accountId)}catch(e){}
+    message("repaymentMsg","بازپرداخت با موفقیت در دفتر اعتبار ثبت شد.","ok");
+    $("repaymentAmount").value="";$("repaymentNote").value="";
+    await loadAll();
+  }catch(error){message("repaymentMsg",error.message)}
+  finally{button.disabled=false;button.textContent="ثبت بازپرداخت"}
+}
+
+function renderSellerSubscription(){
+  const info=$("sellerSubscriptionInfo"),badge=$("sellerSubscriptionBadge");
+  if(!storeSubscription){
+    info.textContent="هنوز اطلاعات اشتراک از سامانه دریافت نشده است؛ پس از فعال‌شدن بخش اشتراک در سرور، وضعیت اینجا نمایش داده می‌شود.";
+    badge.textContent="نامشخص";badge.className="badge";return;
+  }
+  const labels={active:"فعال",pending:"در انتظار شروع یا پرداخت",expired:"منقضی",cancelled:"لغوشده"};
+  const plan=storeSubscription.plan_code==="annual_plus"?"سالانه پیشرفته":"سالانه پایه";
+  const end=storeSubscription.ends_at?new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium"}).format(new Date(storeSubscription.ends_at)):"نامشخص";
+  info.textContent=plan+" · پایان: "+end+" · روز باقی‌مانده: "+Number(storeSubscription.days_remaining||0).toLocaleString("fa-IR");
+  badge.textContent=labels[storeSubscription.status]||"نامشخص";
+  badge.className="badge "+(storeSubscription.is_current?"green":storeSubscription.status==="expired"?"red":"");
+}
+function renderSellerReport(){
+  const paid=orders.filter(o=>o.payment_status==="paid");
+  const low=products.filter(p=>p.is_active&&Number(p.stock)<=5);
+  const revenue=sellerSalesReport?Number(sellerSalesReport.paid_revenue||0):paid.reduce((sum,o)=>sum+Number(o.final_amount||0),0);
+  const paidCount=sellerSalesReport?Number(sellerSalesReport.orders_paid||0):paid.length;
+  const lowCount=sellerSalesReport?Number(sellerSalesReport.low_stock_products||0):low.length;
+  $("reportRevenue").textContent=money(revenue);
+  $("reportPaidOrders").textContent=paidCount.toLocaleString("fa-IR");
+  $("reportLowStock").textContent=lowCount.toLocaleString("fa-IR");
+  $("reportScope").textContent=sellerSalesReport
+    ?"گزارش کامل همه سفارش‌های فروشگاه از سرور امن دریافت شده است؛ فقط سفارش‌های پرداخت‌شده در درآمد محاسبه می‌شوند."
+    :"گزارش موقت بر اساس حداکثر ۱۰۰ سفارش اخیر است؛ پس از فعال‌شدن تابع گزارش امن، آمار کامل جایگزین می‌شود.";
+  const monthly=new Map();
+  paid.forEach(o=>{
+    const d=new Date(o.created_at);
+    if(Number.isNaN(d.getTime()))return;
+    const key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+    const item=monthly.get(key)||{amount:0,count:0,date:d};
+    item.amount+=Number(o.final_amount||0);item.count++;monthly.set(key,item);
+  });
+  const rows=sellerSalesReport&&Array.isArray(sellerSalesReport.monthly_sales)
+    ?sellerSalesReport.monthly_sales.map(x=>({amount:Number(x.revenue||0),count:Number(x.orders||0),date:new Date(x.month+"-01T12:00:00")}))
+    :[...monthly.values()].sort((a,b)=>a.date-b.date).slice(-6);
+  const max=Math.max(1,...rows.map(x=>x.amount));
+  $("monthlySalesReport").innerHTML=rows.length?rows.map(x=>{
+    const label=new Intl.DateTimeFormat("fa-IR",{month:"long",year:"numeric"}).format(x.date);
+    const width=Math.max(2,Math.round(x.amount/max*100));
+    return '<div class="item"><div class="row"><b>'+escapeHtml(label)+'</b><span>'+money(x.amount)+' تومان</span></div><div style="height:10px;background:#edf1f6;border-radius:10px;overflow:hidden;margin:8px 0"><div style="height:100%;width:'+width+'%;background:var(--gold);border-radius:10px"></div></div><div class="muted">'+x.count.toLocaleString("fa-IR")+' سفارش پرداخت‌شده</div></div>';
+  }).join(""):"در سفارش‌های دریافت‌شده، فروش پرداخت‌شده‌ای برای نمایش وجود ندارد.";
+  $("lowStockReport").innerHTML=low.length?low.map(p=>'<div class="item"><div class="row"><b>'+escapeHtml(p.name)+'</b><span class="badge '+(Number(p.stock)===0?"red":"")+'">موجودی: '+Number(p.stock).toLocaleString("fa-IR")+'</span></div></div>').join(""):"کالای فعال با موجودی ۵ عدد یا کمتر وجود ندارد.";
+}
+
+function showTab(tab){["products","orders","payments","reports","add"].forEach(x=>$(x+"Tab").classList.toggle("hidden",x!==tab));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab))}
+$("orderSearch").addEventListener("input",renderOrders);
+$("creditAccountForm").addEventListener("submit",saveCreditAccount);
+$("creditRepaymentForm").addEventListener("submit",recordCreditRepayment);$("loginForm").addEventListener("submit",login);
+$("productForm").addEventListener("submit",addProduct);
+$("storeForm").addEventListener("submit",createStore);
+$("storeProfileForm").addEventListener("submit",saveStoreProfile);
+$("editStoreLogo").addEventListener("change",()=>{const file=$("editStoreLogo").files?.[0],preview=$("editStoreLogoPreview");if(!file){preview.classList.add("hidden");preview.removeAttribute("src");return;}preview.src=URL.createObjectURL(file);preview.classList.remove("hidden");});
+$("pImageFile").addEventListener("change",()=>{
+  const file=$("pImageFile").files?.[0],preview=$("pImagePreview");
+  if(!file){preview.classList.add("hidden");preview.removeAttribute("src");return;}
+  preview.src=URL.createObjectURL(file);preview.classList.remove("hidden");
+});
+$("sLogoFile").addEventListener("change",()=>{
+  const file=$("sLogoFile").files?.[0],preview=$("sLogoPreview");
+  if(!file){preview.classList.add("hidden");preview.removeAttribute("src");return;}
+  preview.src=URL.createObjectURL(file);preview.classList.remove("hidden");
+});
+restore();
+</script>
+</body></html>
