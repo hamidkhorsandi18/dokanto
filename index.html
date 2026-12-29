@@ -1227,13 +1227,23 @@ async function loadStore(){
     }
     updateFulfillmentUI();
     renderStoreContactActions();
-    await loadStoreAds();
-    await loadMarketplaceStores();
+    // Product discovery must not wait for guest-cart authentication or optional panels.
+    // These requests are independent and must never keep the product spinner on screen.
+    void loadStoreAds().catch(error=>console.debug("Store ads startup skipped:",error));
+    void loadMarketplaceStores().catch(error=>console.debug("Marketplace startup skipped:",error));
 
-    await ensureGuestCart();
     await loadProducts();
-    await restoreCartReservations();
-    await loadProducts();
+
+    // Guest cart restoration is auxiliary; it must not block catalog visibility.
+    void (async()=>{
+      try{
+        await ensureGuestCart();
+        await restoreCartReservations();
+        updateCart();
+      }catch(error){
+        console.warn("Guest cart initialization deferred:",error);
+      }
+    })();
 
   }catch(e){
     el("products").innerHTML=
@@ -1255,10 +1265,10 @@ async function loadProducts(){
 
     // Public product catalog is readable by the anon role.
     // Keep the guest JWT for cart/order RPCs, but do not send it on this public read.
-    const r=await fetch(url,{
+    const r=await fetchWithTimeout(url,{
       headers:{"apikey":API_KEY,"Cache-Control":"no-cache"},
       cache:"no-store"
-    });
+    },12000);
     const data=await readResponse(r);
 
     if(!Array.isArray(data)){
