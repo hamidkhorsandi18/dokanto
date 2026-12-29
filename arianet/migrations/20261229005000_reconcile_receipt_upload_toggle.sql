@@ -1,0 +1,6 @@
+-- ARCHIVED: intentionally disabled; do not execute.
+-- Its receipt-upload column and full public_store_display_settings view are
+-- already present in the applied 20261229050000_repair_platform_management_controls.sql.
+-- Replaying this view replacement is redundant and risks changing the live contract.
+-- Original SQL preserved in docs/archive/20261229005000_reconcile_receipt_upload_toggle.sql.md.
+-- No database changes are performed by this file.
