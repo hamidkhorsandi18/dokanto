@@ -1,6 +1,7 @@
 // DOKANTO: issue a short-lived private receipt download URL to the owning seller only.
 const ALLOWED_ORIGINS = new Set([
-  "https://dokanto-preview.site.arianet.app",
+  "https://dokanto.site.arianet.app",
+  "https://dokanto-patch1-test.site.arianet.app",
   "https://hamidkhorsandi18-patch-1--dokanto.site.arianet.app",
 ]);
 const PROJECT_URL = (Deno.env.get("ARIANET_BAAS_URL") ?? "").replace(/\/+$/, "");
