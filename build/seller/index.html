@@ -320,7 +320,7 @@ function renderOrders(){
   }).join(""):'سفارشی مطابق جست‌وجو پیدا نشد.';
 }
 function statusBadgeClass(status){return ({confirmed:"status-confirmed",processing:"status-processing",shipped:"status-shipped",cancelled:"red",delivered:"green",ready_for_pickup:"green"})[status]||""}
-function orderActions(o){const opts={pending:[["confirmed","تأیید سفارش"],["cancelled","لغو"]],confirmed:[["processing","شروع آماده‌سازی"],["cancelled","لغو"]],processing:o.fulfillment_method==="store_pickup"?[["ready_for_pickup","آماده تحویل"],["cancelled","لغو"]]:[["shipped","ثبت ارسال"],["cancelled","لغو"]],ready_for_pickup:[["delivered","تحویل شد"],["cancelled","لغو"]],shipped:[["delivered","تحویل شد"]]};return (opts[o.order_status]||[]).map(x=>'<button class="'+(x[0]==="cancelled"?"danger":x[0]==="confirmed"?"status-confirmed":x[0]==="processing"?"status-processing":x[0]==="shipped"?"status-shipped":"light")+'" onclick="changeStatus(\''+o.id+'\',\''+x[0]+'\')">'+x[1]+'</button>').join("")}
+function orderActions(o){const opts={pending:[["confirmed","تأیید سفارش"],["cancelled","لغو"]],confirmed:[["processing","شروع آماده‌سازی"],["cancelled","لغو"]],processing:[["shipped","ثبت ارسال"],["cancelled","لغو"]]};return (opts[o.order_status]||[]).map(x=>'<button class="'+(x[0]==="cancelled"?"danger":x[0]==="confirmed"?"status-confirmed":x[0]==="processing"?"status-processing":x[0]==="shipped"?"status-shipped":"light")+'" onclick="changeStatus(\''+o.id+'\',\''+x[0]+'\')">'+x[1]+'</button>').join("")}
 async function changeStatus(id,status){
   let reason=null;
   if(status==="cancelled"){
