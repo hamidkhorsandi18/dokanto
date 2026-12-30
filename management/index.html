@@ -30,7 +30,7 @@
   <section id="appView" class="hidden">
     <div class="panel">
       <div class="row"><div><h2 style="margin:0">مدیریت فروشگاه‌ها</h2><div id="adminLabel" class="muted"></div></div><button id="refreshBtn" class="light" type="button">به‌روزرسانی</button></div>
-      <p class="muted">فعال‌سازی فروشگاه و کنترل نمایش دکمه تماس، واتساپ و تبلیغات از این بخش انجام می‌شود. تبلیغات به موقعیت جغرافیایی وابسته نیست.</p>
+      <p class="muted">وضعیت فعال‌بودن هر فروشگاه مستقل است؛ قابلیت‌های عمومی تماس، واتساپ و تبلیغات از تنظیمات سراسری کنترل می‌شوند.</p>
       <input id="searchInput" placeholder="جست‌وجو با نام یا شناسه فروشگاه">
       <div id="pageMsg"></div>
     </div>
@@ -53,6 +53,17 @@
         <label class="flag"><input type="checkbox" id="shippingPickupEnabled"> تحویل حضوری از فروشگاه</label>
       </div>
       <div class="row"><button id="saveShippingMethods" type="button" class="gold">ذخیره روش‌های ارسال</button><span id="shippingMethodsMsg" class="muted">در حال دریافت وضعیت…</span></div>
+    </section>
+
+    <section class="panel" id="globalPublicFeaturesPanel">
+      <h2>تنظیمات سراسری قابلیت‌های فروشگاه</h2>
+      <p class="muted">هر گزینه فقط یک‌بار در این بخش تنظیم می‌شود و برای تمام فروشگاه‌های فعال اعمال خواهد شد.</p>
+      <div class="flags">
+        <label class="flag"><input type="checkbox" id="globalPhoneButtonEnabled"> دکمه تماس</label>
+        <label class="flag"><input type="checkbox" id="globalWhatsappButtonEnabled"> دکمه واتساپ</label>
+        <label class="flag"><input type="checkbox" id="globalStoreAdsEnabled"> تبلیغات فروشگاه</label>
+      </div>
+      <div class="row"><button id="saveGlobalPublicFeatures" type="button" class="gold">ذخیره قابلیت‌ها</button><span id="globalPublicFeaturesMsg" class="muted">در حال دریافت وضعیت…</span></div>
     </section>
 
     <div class="grid">
@@ -150,6 +161,40 @@ async function restore(){try{const raw=sessionStorage.getItem("dokanto_managemen
 function logout(){session=null;adminUser=null;sessionStorage.removeItem("dokanto_management_session");$("appView").classList.add("hidden");$("logoutBtn").classList.add("hidden");$("loginView").classList.remove("hidden")}
 
 let marketplaceEnabled=false;
+
+let globalPublicFeatureSettings={show_phone_button:false,show_whatsapp_button:false,ads_enabled:false};
+const globalPublicFeatureToggleIds={show_phone_button:"globalPhoneButtonEnabled",show_whatsapp_button:"globalWhatsappButtonEnabled",ads_enabled:"globalStoreAdsEnabled"};
+async function loadGlobalPublicFeatureSettings(){
+  const note=$("globalPublicFeaturesMsg"),button=$("saveGlobalPublicFeatures");
+  try{
+    const value=await request("/rest/v1/rpc/management_get_public_feature_settings",{method:"POST",body:"{}"});
+    globalPublicFeatureSettings={show_phone_button:value?.show_phone_button===true,show_whatsapp_button:value?.show_whatsapp_button===true,ads_enabled:value?.ads_enabled===true};
+    Object.entries(globalPublicFeatureToggleIds).forEach(([key,id])=>{$(id).checked=globalPublicFeatureSettings[key];$(id).disabled=false;});
+    button.disabled=false;
+    note.textContent="وضعیت فعلی تنظیمات سراسری دریافت شد.";
+  }catch(error){
+    Object.values(globalPublicFeatureToggleIds).forEach(id=>$(id).disabled=true);
+    button.disabled=true;
+    note.textContent="دریافت تنظیمات سراسری ناموفق بود: "+error.message;
+  }
+}
+async function saveGlobalPublicFeatures(){
+  const button=$("saveGlobalPublicFeatures"),note=$("globalPublicFeaturesMsg"),values={};
+  Object.entries(globalPublicFeatureToggleIds).forEach(([key,id])=>{values[key]=$(id).checked;$(id).disabled=true;});
+  button.disabled=true;
+  try{
+    await request("/rest/v1/rpc/management_set_public_feature_settings",{method:"POST",body:JSON.stringify({p_show_phone_button:values.show_phone_button,p_show_whatsapp_button:values.show_whatsapp_button,p_ads_enabled:values.ads_enabled})});
+    globalPublicFeatureSettings=values;
+    note.textContent="تنظیمات سراسری با موفقیت ذخیره شد و برای همه فروشگاه‌ها اعمال می‌شود.";
+  }catch(error){
+    Object.entries(globalPublicFeatureToggleIds).forEach(([key,id])=>$(id).checked=globalPublicFeatureSettings[key]);
+    note.textContent="ذخیره تنظیمات سراسری ناموفق بود: "+error.message;
+  }finally{
+    Object.values(globalPublicFeatureToggleIds).forEach(id=>$(id).disabled=false);
+    button.disabled=false;
+  }
+}
+
 async function loadMarketplaceSetting(){
   const toggle=$("marketplaceEnabledToggle"),badge=$("marketplaceStateBadge"),note=$("marketplaceSettingMsg");
   try{
@@ -206,25 +251,18 @@ async function saveShippingMethods(){
   }catch(error){note.textContent=error.message;}
   finally{button.disabled=false;Object.values(shippingToggleIds).forEach(id=>$(id).disabled=false);}
 }
-async function loadStores(){try{const result=await request("/rest/v1/rpc/management_list_stores",{method:"POST",body:"{}"});stores=Array.isArray(result)?result:[];await loadMarketplaceSetting();$("totalStores").textContent=stores.length.toLocaleString("fa-IR");$("activeStores").textContent=stores.filter(s=>s.is_active).length.toLocaleString("fa-IR");$("inactiveStores").textContent=stores.filter(s=>!s.is_active).length.toLocaleString("fa-IR");renderStores();$("pageMsg").innerHTML=""}catch(error){msg("pageMsg",error.message);$("storesList").textContent="دریافت فهرست فروشگاه‌ها ناموفق بود."}}
+async function loadStores(){try{const result=await request("/rest/v1/rpc/management_list_stores",{method:"POST",body:"{}"});stores=Array.isArray(result)?result:[];await Promise.all([loadMarketplaceSetting(),loadGlobalPublicFeatureSettings()]);$("totalStores").textContent=stores.length.toLocaleString("fa-IR");$("activeStores").textContent=stores.filter(s=>s.is_active).length.toLocaleString("fa-IR");$("inactiveStores").textContent=stores.filter(s=>!s.is_active).length.toLocaleString("fa-IR");renderStores();$("pageMsg").innerHTML=""}catch(error){msg("pageMsg",error.message);$("storesList").textContent="دریافت فهرست فروشگاه‌ها ناموفق بود."}}
 function renderStores(){const q=$("searchInput").value.trim().toLowerCase();const filtered=stores.filter(s=>!q||String(s.name||"").toLowerCase().includes(q)||String(s.id||"").toLowerCase().includes(q));$("storesList").innerHTML=filtered.length?filtered.map(s=>`
   <article class="store" data-store-id="${esc(s.id)}">
     <div class="row"><div><h3>${esc(s.name||"فروشگاه بدون نام")}</h3><div class="muted">${esc(s.id)}</div><div class="muted">شناسه مالک: ${esc(s.owner_id)}</div></div><span class="badge ${s.is_active?"green":"red"}">${s.is_active?"فعال":"غیرفعال"}</span></div>
-    <div class="flags">
-      <label class="flag"><input type="checkbox" data-feature="phone" ${s.show_phone_button?"checked":""}> دکمه تماس</label>
-      <label class="flag"><input type="checkbox" data-feature="whatsapp" ${s.show_whatsapp_button?"checked":""}> دکمه واتساپ</label>
-      <label class="flag"><input type="checkbox" data-feature="ads" ${s.ads_enabled?"checked":""}> تبلیغات فروشگاه</label>
-    </div>
-    <div class="row"><button type="button" class="light save-features">ذخیره قابلیت‌ها</button><button type="button" class="${s.is_active?"danger":"gold"} toggle-active" data-active="${!s.is_active}">${s.is_active?"غیرفعال‌کردن فروشگاه":"فعال‌کردن فروشگاه"}</button></div>
+    <div class="row"><button type="button" class="${s.is_active?"danger":"gold"} toggle-active" data-active="${!s.is_active}">${s.is_active?"غیرفعال‌کردن فروشگاه":"فعال‌کردن فروشگاه"}</button></div>
     <div class="store-msg"></div>
   </article>
 `).join(""):"فروشگاهی مطابق جست‌وجو پیدا نشد.";
 $("storesList").querySelectorAll(".store").forEach(card=>{
   const id=card.dataset.storeId;
-  card.querySelector(".save-features").addEventListener("click",()=>saveFeatures(card,id));
   card.querySelector(".toggle-active").addEventListener("click",()=>setActive(card,id,card.querySelector(".toggle-active").dataset.active==="true"));
 })}
-async function saveFeatures(card,id){const buttons=card.querySelectorAll("button");buttons.forEach(b=>b.disabled=true);try{const values={p_store_id:id,p_show_phone_button:card.querySelector('[data-feature="phone"]').checked,p_show_whatsapp_button:card.querySelector('[data-feature="whatsapp"]').checked,p_ads_enabled:card.querySelector('[data-feature="ads"]').checked};await request("/rest/v1/rpc/management_set_store_public_features",{method:"POST",body:JSON.stringify(values)});msgForCard(card,"قابلیت‌های فروشگاه ذخیره شد.","ok");const store=stores.find(x=>x.id===id);if(store){store.show_phone_button=values.p_show_phone_button;store.show_whatsapp_button=values.p_show_whatsapp_button;store.ads_enabled=values.p_ads_enabled}}catch(error){msgForCard(card,error.message)}finally{buttons.forEach(b=>b.disabled=false)}}
 async function setActive(card,id,active){const buttons=card.querySelectorAll("button");buttons.forEach(b=>b.disabled=true);try{await request("/rest/v1/rpc/management_set_store_active",{method:"POST",body:JSON.stringify({p_store_id:id,p_is_active:active})});const store=stores.find(x=>x.id===id);if(store)store.is_active=active;renderStores();$("totalStores").textContent=stores.length.toLocaleString("fa-IR");$("activeStores").textContent=stores.filter(s=>s.is_active).length.toLocaleString("fa-IR");$("inactiveStores").textContent=stores.filter(s=>!s.is_active).length.toLocaleString("fa-IR")}catch(error){msgForCard(card,error.message);buttons.forEach(b=>b.disabled=false)}}
 function msgForCard(card,text,type="err"){const target=card.querySelector(".store-msg");target.innerHTML='<div class="msg '+type+'">'+esc(text)+'</div>'}
 
@@ -386,6 +424,7 @@ $("loginForm").addEventListener("submit",login);
 $("logoutBtn").addEventListener("click",logout);
 $("refreshBtn").addEventListener("click",loadStores);
 $("saveMarketplaceSetting").addEventListener("click",saveMarketplaceSetting);
+$("saveGlobalPublicFeatures").addEventListener("click",saveGlobalPublicFeatures);
 $("saveShippingMethods").addEventListener("click",saveShippingMethods);
 $("searchInput").addEventListener("input",renderStores);
 restore();

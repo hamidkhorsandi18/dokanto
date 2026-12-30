@@ -1211,7 +1211,7 @@ async function loadStore(){
       "به فروشگاه ما خوش آمدید. برای خرید نیازی به ثبت‌نام ندارید.";
 
     try{
-      const settings=await fetch(API+"/rest/v1/public_store_display_settings?select=show_stock,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup,allow_receipt_upload,shipping_address_enabled,shipping_courier_enabled,shipping_dokanto_fleet_enabled,shipping_post_enabled,shipping_tipax_enabled,shipping_pickup_enabled&id=eq."+encodeURIComponent(storeId),{headers:{"apikey":API_KEY}});
+      const settings=await fetch(API+"/rest/v1/public_store_display_settings?select=show_stock,accepts_cash,accepts_credit,accepts_cheque,accepts_store_pickup,allow_receipt_upload,show_phone_button,show_whatsapp_button,ads_enabled,public_phone,shipping_address_enabled,shipping_courier_enabled,shipping_dokanto_fleet_enabled,shipping_post_enabled,shipping_tipax_enabled,shipping_pickup_enabled&id=eq."+encodeURIComponent(storeId),{headers:{"apikey":API_KEY}});
       const rows=await readResponse(settings);
       storeSettings=Array.isArray(rows)&&rows.length?rows[0]:{};
       showStock=storeSettings.show_stock!==false;
