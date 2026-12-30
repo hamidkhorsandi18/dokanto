@@ -1774,11 +1774,12 @@ el("checkoutForm").addEventListener("submit",async function(e){
     const requestPayload={store_id:storeId,customer_name:customerName,customer_phone:customerPhone,shipping_address:shippingAddress,fulfillment_method:fulfillmentMethod,shipping_method:shippingMethod,recipient_name:recipientName,recipient_address:recipientAddress,recipient_phone:recipientPhone,recipient_postal_code:recipientPostalCode,discount_code:discountCode,items:items.map(item=>({product_id:item.product_id,quantity:item.quantity}))};
     const requestId=getOrderRequestId(requestPayload);
     const activeCartId=cartId||await ensureGuestCart();
-    const rawResult=await rpc("create_guest_order_before_payment_v2",{
+    const rawResult=await rpc("create_guest_order_before_payment_v3",{
       p_cart_id:activeCartId,p_store_id:storeId,p_customer_name:customerName,p_customer_phone:customerPhone,
       p_shipping_address:shippingAddress,p_items:items,p_discount_code:discountCode,p_order_request_id:requestId,
       p_fulfillment_method:fulfillmentMethod,p_shipping_method:shippingMethod,p_recipient_name:recipientName,
-      p_recipient_address:recipientAddress,p_recipient_phone:recipientPhone,p_recipient_postal_code:recipientPostalCode
+      p_recipient_address:recipientAddress,p_recipient_phone:recipientPhone,p_recipient_postal_code:recipientPostalCode,
+      p_customer_subscription_code:customerSubscriptionProfile?el("customerSubscriptionCode").value.trim():null
     });
     let token=rawResult;
     if(Array.isArray(rawResult))token=rawResult[0]?.tracking_token||rawResult[0];
