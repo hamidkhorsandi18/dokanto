@@ -1710,6 +1710,8 @@ function updateFulfillmentUI(){
   const postal=method==="post"||method==="tipax";
   const hasSubscription=!!customerSubscriptionProfile&&customerSubscriptionProfile.store_id===storeId;
   el("customerIdentityFields").hidden=hasSubscription;
+  el("customerName").required=!hasSubscription;
+  el("customerPhone").required=!hasSubscription;
   el("shippingAddressWrap").hidden=pickup||postal||hasSubscription;
   el("shippingAddress").required=!pickup&&!postal&&!hasSubscription;
   el("postalRecipientWrap").hidden=!postal||hasSubscription;
