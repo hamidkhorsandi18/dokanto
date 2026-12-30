@@ -96,6 +96,12 @@
 <section class="item" id="sellerSubscriptionPanel">
   <div class="row"><div><b>وضعیت اشتراک فروشگاه</b><div id="sellerSubscriptionInfo" class="muted">در حال دریافت وضعیت اشتراک…</div></div><span id="sellerSubscriptionBadge" class="badge">در حال بررسی</span></div>
 </section>
+<section id="sellerBackupPanel" class="item">
+  <div class="row"><div><b>پشتیبان‌گیری و ذخیره روی دستگاه</b><div class="muted">از اطلاعات فروشگاه انتخاب‌شده یک فایل پشتیبان JSON تهیه و روی گوشی یا کامپیوتر ذخیره کنید.</div></div><span class="badge">فقط خواندنی</span></div>
+  <div class="notice">فایل شامل مشخصات فروشگاه، کالاها، سفارش‌ها، اقلام سفارش، اجزای پرداخت و حساب‌های اعتباری است. تصویر رسیدهای خصوصی و خود فایل‌های تصویری داخل فایل پشتیبان قرار نمی‌گیرند؛ نشانی تصاویر کالا و لوگو ذخیره می‌شود.</div>
+  <button type="button" class="gold" id="downloadSellerBackupBtn" onclick="downloadSellerBackup()">دانلود نسخه پشتیبان</button>
+  <div id="sellerBackupMsg" class="muted" aria-live="polite">برای تهیه نسخه پشتیبان، فروشگاه موردنظر را انتخاب کنید.</div>
+</section>
 <div class="grid">
 <div class="stat"><span class="muted">تعداد کالاها</span><b id="productCount">۰</b></div>
 <div class="stat"><span class="muted">کل سفارش‌ها</span><b id="orderCount">۰</b></div>
@@ -683,6 +689,70 @@ async function recordCreditRepayment(e){
   finally{button.disabled=false;button.textContent="ثبت بازپرداخت"}
 }
 
+async function fetchAllBackupRows(path){
+  const rows=[];
+  const pageSize=1000;
+  for(let offset=0;;offset+=pageSize){
+    const separator=path.includes("?")?"&":"?";
+    const page=await request(path+separator+"limit="+pageSize+"&offset="+offset);
+    if(!Array.isArray(page))throw new Error("پاسخ سرور برای دریافت اطلاعات پشتیبان معتبر نیست.");
+    rows.push(...page);
+    if(page.length<pageSize)break;
+  }
+  return rows;
+}
+async function downloadSellerBackup(){
+  const button=$("downloadSellerBackupBtn");
+  if(!session?.access_token||!sellerUserId||!storeId){
+    message("sellerBackupMsg","ابتدا وارد حساب فروشنده شوید و یک فروشگاه انتخاب کنید.");return;
+  }
+  const selectedStore=stores.find(st=>st.id===storeId);
+  if(!selectedStore){message("sellerBackupMsg","فروشگاه انتخاب‌شده پیدا نشد.");return;}
+  button.disabled=true;button.textContent="در حال آماده‌سازی نسخه پشتیبان…";
+  $("sellerBackupMsg").textContent="اطلاعات فروشگاه از سرور دریافت می‌شود؛ لطفاً صفحه را نبندید.";
+  try{
+    const [backupProducts,backupOrders,backupParts,backupAccounts]=await Promise.all([
+      fetchAllBackupRows("/rest/v1/products?select=id,store_id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+encodeURIComponent(storeId)+"&order=created_at.asc"),
+      fetchAllBackupRows("/rest/v1/orders?select=id,store_id,customer_name,customer_phone,total_amount,discount_amount,final_amount,payment_status,order_status,fulfillment_method,shipping_method,recipient_name,recipient_address,recipient_phone,recipient_postal_code,shipping_address,created_at&store_id=eq."+encodeURIComponent(storeId)+"&order=created_at.asc"),
+      fetchAllBackupRows("/rest/v1/order_payment_parts?select=id,order_id,store_id,method,amount,status,created_at,review_note&store_id=eq."+encodeURIComponent(storeId)+"&order=created_at.asc"),
+      fetchAllBackupRows("/rest/v1/store_credit_accounts?select=id,store_id,customer_name,customer_phone,credit_limit,credit_due_days,is_active,updated_at&store_id=eq."+encodeURIComponent(storeId)+"&order=updated_at.asc")
+    ]);
+    const backupItems=[];
+    for(let i=0;i<backupOrders.length;i+=40){
+      const ids=backupOrders.slice(i,i+40).map(order=>order.id).filter(Boolean);
+      if(!ids.length)continue;
+      const chunk=await request("/rest/v1/order_items?select=order_id,product_name,quantity,unit_price,total_price&order_id=in.("+ids.join(",")+")");
+      if(!Array.isArray(chunk))throw new Error("دریافت اقلام سفارش‌ها کامل نشد.");
+      backupItems.push(...chunk);
+    }
+    const storeFields=["id","name","description","phone","address","logo_url","business_category","is_active","accepts_cash","accepts_credit","accepts_cheque","accepts_store_pickup","show_stock","allow_receipt_upload"];
+    const storeBackup={};
+    storeFields.forEach(key=>{if(Object.prototype.hasOwnProperty.call(selectedStore,key))storeBackup[key]=selectedStore[key]});
+    const backup={
+      format:"DOKANTO_SELLER_BACKUP",
+      version:1,
+      exported_at:new Date().toISOString(),
+      account_id:sellerUserId,
+      store:storeBackup,
+      data:{products:backupProducts,orders:backupOrders,order_items:backupItems,order_payment_parts:backupParts,store_credit_accounts:backupAccounts},
+      exclusions:["private_payment_receipt_files","private_receipt_download_links","image_binary_files"],
+      notes:["This file is an export copy. It does not restore or modify server data.","Product and logo image URLs are included; image files themselves are not embedded."]
+    };
+    const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json;charset=utf-8"});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    const date=new Date().toISOString().replace(/[:.]/g,"-");
+    link.href=url;link.download="dokanto-backup-"+String(storeId).slice(0,8)+"-"+date+".json";
+    document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    $("sellerBackupMsg").textContent="نسخه پشتیبان آماده شد: "+backupProducts.length+" کالا، "+backupOrders.length+" سفارش، "+backupItems.length+" قلم سفارش.";
+    $("sellerBackupMsg").className="msg ok";
+  }catch(error){
+    message("sellerBackupMsg","تهیه نسخه پشتیبان کامل نشد: "+(error?.message||String(error)));
+  }finally{
+    button.disabled=false;button.textContent="دانلود نسخه پشتیبان";
+  }
+}
 function renderSellerSubscription(){
   const info=$("sellerSubscriptionInfo"),badge=$("sellerSubscriptionBadge");
   if(!storeSubscription){
