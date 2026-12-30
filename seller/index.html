@@ -110,12 +110,36 @@
 <nav class="tabs">
 <button class="active" data-tab="products" onclick="showTab('products')">کالاها</button>
 <button data-tab="orders" onclick="showTab('orders')">سفارش‌ها</button>
+<button data-tab="subscriptions" onclick="showTab('subscriptions')">کد اشتراک مشتریان</button>
 <button data-tab="payments" onclick="showTab('payments')">پرداخت‌ها و اعتبار</button>
 <button data-tab="reports" onclick="showTab('reports')">گزارش فروش</button>
 <button data-tab="add" onclick="showTab('add')">افزودن کالا</button>
 </nav>
 <section id="productsTab" class="panel"><div class="row"><h2>مدیریت کالاها</h2><button class="gold" onclick="showTab('add')">＋ کالای جدید</button></div><div id="productsList" class="muted">در حال دریافت کالاها…</div></section>
 <section id="ordersTab" class="panel hidden"><h2>سفارش‌های فروشگاه</h2><input id="orderSearch" placeholder="جست‌وجو با نام، موبایل یا کد سفارش"><div id="ordersList" class="muted">در حال دریافت سفارش‌ها…</div></section>
+
+<section id="subscriptionsTab" class="panel hidden">
+  <h2>کد اشتراک مشتریان ثابت</h2>
+  <p class="muted">برای مشتریان ثابت کد اختصاصی بسازید تا هنگام خرید، فقط کد را وارد کنند و نام، شماره تماس، آدرس و کد پستی ذخیره‌شده به‌صورت خودکار بارگذاری شود. کد هر مشتری فقط برای همین فروشگاه معتبر است و تا زمان فعال‌بودن قابلیت در مدیریت مرکزی قابل استفاده خواهد بود.</p>
+  <section class="item">
+    <h3>ایجاد یا تمدید کد اشتراک</h3>
+    <form id="customerSubscriptionForm">
+      <label>نام و نام خانوادگی مشتری</label><input id="subscriptionCustomerName" required maxlength="120">
+      <label>شماره موبایل</label><input id="subscriptionCustomerPhone" required inputmode="tel" maxlength="20">
+      <label>آدرس کامل پیش‌فرض</label><textarea id="subscriptionCustomerAddress" required maxlength="1000"></textarea>
+      <label>کد پستی (۱۰ رقم)</label><input id="subscriptionCustomerPostalCode" required inputmode="numeric" maxlength="10" pattern="[0-9۰-۹]{10}">
+      <button type="submit" class="gold">ساخت کد اشتراک</button>
+      <div id="customerSubscriptionMsg"></div>
+    </form>
+  </section>
+  <section class="item" id="customerSubscriptionCodeResult" hidden>
+    <h3>کد اشتراک جدید</h3>
+    <p class="muted">این کد را به مشتری بدهید؛ کد کامل فقط هنگام ایجاد یا تمدید نمایش داده می‌شود.</p>
+    <div class="row"><input id="customerSubscriptionNewCode" readonly aria-label="کد اشتراک جدید"><button type="button" class="light" id="copyCustomerSubscriptionCode">کپی کد</button></div>
+  </section>
+  <h3>کدهای ثبت‌شده این فروشگاه</h3>
+  <div id="customerSubscriptionsList" class="muted">در حال دریافت کدهای اشتراک…</div>
+</section>
 <section id="reportsTab" class="panel hidden">
   <h2>گزارش فروش فروشگاه</h2>
   <p id="reportScope" class="muted">در صورت فعال بودن گزارش امن سرور، آمار از همه سفارش‌های فروشگاه محاسبه می‌شود؛ در غیر این صورت، فقط ۱۰۰ سفارش اخیر نمایش داده می‌شود. مبالغ پرداخت‌نشده در درآمد لحاظ نمی‌شوند.</p>
@@ -171,7 +195,7 @@
 <script>
 const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 const KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
-let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],creditBalances=[],creditBalanceReady=false,editingProductId=null,storeSubscription=null,financeCapabilities=null,sellerSalesReport=null,creditAccountsError=null,paymentReceiptsError=null;
+let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],creditBalances=[],creditBalanceReady=false,editingProductId=null,storeSubscription=null,financeCapabilities=null,sellerSalesReport=null,creditAccountsError=null,paymentReceiptsError=null,customerSubscriptions=[];
 const $=id=>document.getElementById(id);
 function headers(extra={}){return {apikey:KEY,Authorization:"Bearer "+(session?.access_token||KEY),"Content-Type":"application/json",...extra}}
 async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{...headers(),...(options.headers||{})}});const t=await r.text();let data;try{data=t?JSON.parse(t):null}catch{data=t}if(!r.ok)throw new Error(data?.message||data?.msg||data?.hint||("خطای سرور: "+r.status));return data}
@@ -211,7 +235,7 @@ async function selectStore(){storeId=$("storeSelect").value;await loadAll()}
 async function loadAll(){
   if(!storeId)return;
   try{
-    const [p,o,parts,accounts,balances,subscription,capabilities,salesReport]=await Promise.all([
+    const [p,o,parts,accounts,balances,subscription,capabilities,salesReport,customerSubs]=await Promise.all([
       request("/rest/v1/products?select=id,name,description,price,stock,is_active,discount_percent,discount_price,image_url,created_at&store_id=eq."+storeId+"&order=created_at.desc"),
       request("/rest/v1/orders?select=id,customer_name,customer_phone,total_amount,discount_amount,final_amount,payment_status,order_status,fulfillment_method,shipping_method,recipient_name,recipient_address,recipient_phone,recipient_postal_code,shipping_address,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=100"),
       request("/rest/v1/order_payment_parts?select=id,order_id,store_id,method,amount,status,created_at,review_note&store_id=eq."+storeId+"&order=created_at.desc").catch(()=>[]),
@@ -220,8 +244,9 @@ async function loadAll(){
       request("/rest/v1/rpc/seller_get_store_subscription_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>null),
       request("/rest/v1/rpc/seller_get_finance_capabilities_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>null),
       request("/rest/v1/rpc/seller_get_sales_report_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId,p_months:6})}).catch(()=>null),
+      request("/rest/v1/rpc/seller_list_customer_subscriptions_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>[]),
     ]);
-    products=p||[];orders=o||[];paymentParts=parts||[];creditAccounts=accounts?.ok?accounts.rows||[]:[];creditAccountsError=accounts?.ok?null:(accounts?.error||'دریافت حساب‌های اعتباری ممکن نشد.');financeCapabilities=capabilities||null;creditBalanceReady=Array.isArray(balances)&&financeCapabilities?.balances===true;creditBalances=creditBalanceReady?balances:[];storeSubscription=Array.isArray(subscription)?subscription[0]||null:subscription||null;sellerSalesReport=salesReport&&typeof salesReport==="object"?salesReport:null;
+    products=p||[];orders=o||[];paymentParts=parts||[];creditAccounts=accounts?.ok?accounts.rows||[]:[];creditAccountsError=accounts?.ok?null:(accounts?.error||'دریافت حساب‌های اعتباری ممکن نشد.');financeCapabilities=capabilities||null;creditBalanceReady=Array.isArray(balances)&&financeCapabilities?.balances===true;creditBalances=creditBalanceReady?balances:[];storeSubscription=Array.isArray(subscription)?subscription[0]||null:subscription||null;sellerSalesReport=salesReport&&typeof salesReport==="object"?salesReport:null;customerSubscriptions=Array.isArray(customerSubs)?customerSubs:[];
     const orderIds=orders.map(x=>x.id);
     const partIds=paymentParts.map(x=>x.id);
     const [items,receipts,chequeRows]=await Promise.all([
@@ -240,7 +265,7 @@ async function loadAll(){
     $("optCheque").checked=st?.accepts_cheque===true;$("optPickup").checked=st?.accepts_store_pickup===true;$("allowReceiptUploadToggle").checked=st?.allow_receipt_upload!==false;
     $("productCount").textContent=products.length;$("orderCount").textContent=orders.length;
     $("pendingCount").textContent=orders.filter(x=>x.order_status==="pending").length;
-    renderProducts();renderOrders();renderPayments();renderSellerReport();renderSellerSubscription();
+    renderProducts();renderOrders();renderPayments();renderSellerReport();renderSellerSubscription();renderCustomerSubscriptions();
   }catch(e){
     const errText="خطا در دریافت اطلاعات فروشگاه: "+(e?.message||String(e));
     $("productsList").textContent=errText;$("ordersList").textContent=errText;
@@ -798,8 +823,43 @@ function renderSellerReport(){
   $("lowStockReport").innerHTML=low.length?low.map(p=>'<div class="item"><div class="row"><b>'+escapeHtml(p.name)+'</b><span class="badge '+(Number(p.stock)===0?"red":"")+'">موجودی: '+Number(p.stock).toLocaleString("fa-IR")+'</span></div></div>').join(""):"کالای فعال با موجودی ۵ عدد یا کمتر وجود ندارد.";
 }
 
-function showTab(tab){["products","orders","payments","reports","add"].forEach(x=>$(x+"Tab").classList.toggle("hidden",x!==tab));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab))}
+
+function renderCustomerSubscriptions(){
+  const target=$("customerSubscriptionsList");
+  if(!Array.isArray(customerSubscriptions)||!customerSubscriptions.length){target.textContent="هنوز برای این فروشگاه کد اشتراکی ساخته نشده است.";return;}
+  target.innerHTML=customerSubscriptions.map(item=>'<article class="item"><div class="row"><b>'+escapeHtml(item.customer_name)+'</b><span class="badge '+(item.is_active?"green":"red")+'">'+(item.is_active?"فعال":"غیرفعال")+'</span></div><div>موبایل: '+escapeHtml(item.customer_phone)+'</div><div class="muted">'+escapeHtml(item.shipping_address)+' · کد پستی: '+escapeHtml(item.postal_code)+'</div><div class="item-actions"><button type="button" class="light subscription-state-btn" data-id="'+escapeHtml(item.id)+'" data-active="'+(!item.is_active)+'">'+(item.is_active?"غیرفعال‌کردن کد":"فعال‌کردن کد")+'</button></div></article>').join("");
+  target.querySelectorAll(".subscription-state-btn").forEach(button=>button.addEventListener("click",()=>setCustomerSubscriptionActive(button.dataset.id,button.dataset.active==="true")));
+}
+async function saveCustomerSubscription(event){
+  event.preventDefault();
+  const form=$("customerSubscriptionForm"),button=form.querySelector('button[type="submit"]');
+  const name=$("subscriptionCustomerName").value.trim(),phone=$("subscriptionCustomerPhone").value.trim(),address=$("subscriptionCustomerAddress").value.trim(),postal=$("subscriptionCustomerPostalCode").value.trim();
+  if(name.length<2||phone.length<10||address.length<5||!/^[0-9۰-۹]{10}$/.test(postal)){message("customerSubscriptionMsg","نام، شماره موبایل، آدرس و کد پستی ۱۰ رقمی را کامل و صحیح وارد کنید.");return;}
+  button.disabled=true;button.textContent="در حال ساخت کد…";$("customerSubscriptionCodeResult").hidden=true;
+  try{
+    const result=await request("/rest/v1/rpc/seller_create_customer_subscription_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId,p_customer_name:name,p_customer_phone:phone,p_shipping_address:address,p_postal_code:postal})});
+    const code=typeof result?.code==="string"?result.code:"";
+    if(!/^[A-F0-9]{32}$/.test(code))throw new Error("کد معتبر از سرور دریافت نشد؛ دوباره تلاش کنید.");
+    $("customerSubscriptionNewCode").value=code;$("customerSubscriptionCodeResult").hidden=false;
+    message("customerSubscriptionMsg","کد اشتراک ساخته شد. کد جدید را کپی کرده و به مشتری بدهید.","ok");
+    form.reset();await loadAll();$("customerSubscriptionCodeResult").hidden=false;
+  }catch(error){message("customerSubscriptionMsg",error.message);}
+  finally{button.disabled=false;button.textContent="ساخت کد اشتراک";}
+}
+async function setCustomerSubscriptionActive(id,active){
+  try{await request("/rest/v1/rpc/seller_set_customer_subscription_active_v1",{method:"POST",body:JSON.stringify({p_subscription_id:id,p_is_active:active})});await loadAll();}
+  catch(error){message("customerSubscriptionMsg",error.message);}
+}
+async function copyCustomerSubscriptionCode(){
+  const value=$("customerSubscriptionNewCode").value;if(!value)return;
+  try{await navigator.clipboard.writeText(value);message("customerSubscriptionMsg","کد اشتراک کپی شد.","ok");}
+  catch(error){$("customerSubscriptionNewCode").focus();$("customerSubscriptionNewCode").select();try{document.execCommand("copy");message("customerSubscriptionMsg","کد اشتراک کپی شد.","ok");}catch(e){message("customerSubscriptionMsg","کپی خودکار ممکن نشد؛ کد را انتخاب و کپی کنید.");}}
+}
+
+function showTab(tab){["products","orders","subscriptions","payments","reports","add"].forEach(x=>$(x+"Tab").classList.toggle("hidden",x!==tab));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab))}
 $("orderSearch").addEventListener("input",renderOrders);
+$("customerSubscriptionForm").addEventListener("submit",saveCustomerSubscription);
+$("copyCustomerSubscriptionCode").addEventListener("click",copyCustomerSubscriptionCode);
 $("creditAccountForm").addEventListener("submit",saveCreditAccount);
 $("creditRepaymentForm").addEventListener("submit",recordCreditRepayment);$("loginForm").addEventListener("submit",login);
 $("productForm").addEventListener("submit",addProduct);

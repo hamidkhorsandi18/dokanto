@@ -62,6 +62,7 @@
         <label class="flag"><input type="checkbox" id="globalPhoneButtonEnabled"> دکمه تماس</label>
         <label class="flag"><input type="checkbox" id="globalWhatsappButtonEnabled"> دکمه واتساپ</label>
         <label class="flag"><input type="checkbox" id="globalStoreAdsEnabled"> تبلیغات فروشگاه</label>
+        <label class="flag"><input type="checkbox" id="globalCustomerSubscriptionEnabled"> کد اشتراک مشتریان</label>
       </div>
       <div class="row"><button id="saveGlobalPublicFeatures" type="button" class="gold">ذخیره قابلیت‌ها</button><span id="globalPublicFeaturesMsg" class="muted">در حال دریافت وضعیت…</span></div>
     </section>
@@ -162,13 +163,13 @@ function logout(){session=null;adminUser=null;sessionStorage.removeItem("dokanto
 
 let marketplaceEnabled=false;
 
-let globalPublicFeatureSettings={show_phone_button:false,show_whatsapp_button:false,ads_enabled:false};
-const globalPublicFeatureToggleIds={show_phone_button:"globalPhoneButtonEnabled",show_whatsapp_button:"globalWhatsappButtonEnabled",ads_enabled:"globalStoreAdsEnabled"};
+let globalPublicFeatureSettings={show_phone_button:false,show_whatsapp_button:false,ads_enabled:false,customer_subscription_enabled:false};
+const globalPublicFeatureToggleIds={show_phone_button:"globalPhoneButtonEnabled",show_whatsapp_button:"globalWhatsappButtonEnabled",ads_enabled:"globalStoreAdsEnabled",customer_subscription_enabled:"globalCustomerSubscriptionEnabled"};
 async function loadGlobalPublicFeatureSettings(){
   const note=$("globalPublicFeaturesMsg"),button=$("saveGlobalPublicFeatures");
   try{
     const value=await request("/rest/v1/rpc/management_get_public_feature_settings",{method:"POST",body:"{}"});
-    globalPublicFeatureSettings={show_phone_button:value?.show_phone_button===true,show_whatsapp_button:value?.show_whatsapp_button===true,ads_enabled:value?.ads_enabled===true};
+    globalPublicFeatureSettings={show_phone_button:value?.show_phone_button===true,show_whatsapp_button:value?.show_whatsapp_button===true,ads_enabled:value?.ads_enabled===true,customer_subscription_enabled:value?.customer_subscription_enabled===true};
     Object.entries(globalPublicFeatureToggleIds).forEach(([key,id])=>{$(id).checked=globalPublicFeatureSettings[key];$(id).disabled=false;});
     button.disabled=false;
     note.textContent="وضعیت فعلی تنظیمات سراسری دریافت شد.";
@@ -183,7 +184,7 @@ async function saveGlobalPublicFeatures(){
   Object.entries(globalPublicFeatureToggleIds).forEach(([key,id])=>{values[key]=$(id).checked;$(id).disabled=true;});
   button.disabled=true;
   try{
-    await request("/rest/v1/rpc/management_set_public_feature_settings",{method:"POST",body:JSON.stringify({p_show_phone_button:values.show_phone_button,p_show_whatsapp_button:values.show_whatsapp_button,p_ads_enabled:values.ads_enabled})});
+    await request("/rest/v1/rpc/management_set_public_feature_settings_v2",{method:"POST",body:JSON.stringify({p_show_phone_button:values.show_phone_button,p_show_whatsapp_button:values.show_whatsapp_button,p_ads_enabled:values.ads_enabled,p_customer_subscription_enabled:values.customer_subscription_enabled})});
     globalPublicFeatureSettings=values;
     note.textContent="تنظیمات سراسری با موفقیت ذخیره شد و برای همه فروشگاه‌ها اعمال می‌شود.";
   }catch(error){

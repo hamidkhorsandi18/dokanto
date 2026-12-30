@@ -667,10 +667,20 @@ footer strong{color:var(--gold-light)}
   <section id="checkoutPanel" class="panel" hidden>
     <h2>اطلاعات ثبت سفارش</h2>
     <form id="checkoutForm">
-      <label>نام و نام خانوادگی</label>
-      <input id="customerName" required maxlength="120" autocomplete="name">
-      <label>شماره موبایل</label>
-      <input id="customerPhone" required inputmode="tel" maxlength="20" autocomplete="tel">
+      <section id="customerSubscriptionLookup" class="item" hidden>
+        <b>مشتری ثابت هستید؟</b>
+        <p class="muted">کد اشتراک فروشگاه را وارد کنید تا اطلاعات ذخیره‌شده شما خودکار تکمیل شود.</p>
+        <label>کد اشتراک</label>
+        <div class="row"><input id="customerSubscriptionCode" maxlength="40" autocomplete="off" placeholder="کد ۳۲ رقمی اشتراک"><button type="button" class="btn" id="loadCustomerSubscription">اعمال کد</button></div>
+        <div id="customerSubscriptionMessage" class="muted" aria-live="polite"></div>
+        <button type="button" class="btn" id="clearCustomerSubscription" hidden>ویرایش اطلاعات به‌صورت دستی</button>
+      </section>
+      <div id="customerIdentityFields">
+        <label>نام و نام خانوادگی</label>
+        <input id="customerName" required maxlength="120" autocomplete="name">
+        <label>شماره موبایل</label>
+        <input id="customerPhone" required inputmode="tel" maxlength="20" autocomplete="tel">
+      </div>
       <div id="fulfillmentOptions" style="margin:12px 0">
         <label>روش دریافت سفارش</label>
         <label style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:normal"><input type="radio" name="fulfillmentMethod" value="delivery" checked style="width:auto"> ارسال به آدرس</label>
@@ -785,6 +795,7 @@ let storeId=params.get("store_id");
 let allProducts=[];
 let showStock=true;
 let storeSettings={};
+let customerSubscriptionEnabled=false,customerSubscriptionProfile=null;
 let cartItems={};
 let cartId=null;
 let cartBusy={};
@@ -1225,6 +1236,7 @@ async function loadStore(){
       }catch(legacyError){storeSettings={};showStock=true;}
     }
     renderCheckoutPaymentOptions();
+    void loadCustomerSubscriptionFeature();
     const globalShippingMethods=[
       ["delivery","shipping_address_enabled"],
       ["courier","shipping_courier_enabled"],
@@ -1625,6 +1637,44 @@ function showCheckout(){
   });
 }
 
+
+async function loadCustomerSubscriptionFeature(){
+  try{
+    const response=await fetch(API+"/rest/v1/rpc/get_public_customer_subscription_enabled",{method:"POST",headers:{"apikey":API_KEY,"Content-Type":"application/json"},body:"{}"});
+    customerSubscriptionEnabled=(await readResponse(response))===true;
+    el("customerSubscriptionLookup").hidden=!customerSubscriptionEnabled;
+  }catch(error){customerSubscriptionEnabled=false;el("customerSubscriptionLookup").hidden=true;console.debug("Customer subscription feature is unavailable:",error);}
+}
+async function loadCustomerSubscription(){
+  const code=el("customerSubscriptionCode").value.trim(),button=el("loadCustomerSubscription"),note=el("customerSubscriptionMessage");
+  if(!code){note.textContent="کد اشتراک را وارد کنید.";return;}
+  if(!storeId){note.textContent="فروشگاه معتبر نیست.";return;}
+  button.disabled=true;button.textContent="در حال بررسی…";note.textContent="";
+  try{
+    const response=await fetch(API+"/rest/v1/rpc/get_customer_subscription_v1",{method:"POST",headers:{"apikey":API_KEY,"Content-Type":"application/json"},body:JSON.stringify({p_store_id:storeId,p_code:code})});
+    const profile=await readResponse(response);
+    if(!profile||profile.store_id!==storeId||!profile.customer_name||!profile.customer_phone||!profile.shipping_address)throw new Error("کد اشتراک معتبر نیست یا برای این فروشگاه صادر نشده است.");
+    customerSubscriptionProfile=profile;
+    el("customerName").value=profile.customer_name;el("customerPhone").value=profile.customer_phone;
+    el("shippingAddress").value=profile.shipping_address;
+    el("recipientName").value=profile.customer_name;el("recipientAddress").value=profile.shipping_address;
+    el("recipientPhone").value=profile.customer_phone;el("recipientPostalCode").value=profile.postal_code||"";
+    updateFulfillmentUI();
+    el("customerIdentityFields").hidden=true;el("shippingAddressWrap").hidden=true;el("postalRecipientWrap").hidden=true;
+    el("clearCustomerSubscription").hidden=false;
+    note.textContent="اطلاعات اشتراک دریافت شد؛ نام، موبایل و آدرس به‌صورت خودکار تکمیل شده‌اند.";
+  }catch(error){customerSubscriptionProfile=null;updateFulfillmentUI();note.textContent=error.message||"کد اشتراک قابل استفاده نیست.";}
+  finally{button.disabled=false;button.textContent="اعمال کد";}
+}
+function clearCustomerSubscription(){
+  customerSubscriptionProfile=null;el("customerIdentityFields").hidden=false;el("shippingAddressWrap").hidden=false;
+  el("clearCustomerSubscription").hidden=true;el("customerSubscriptionMessage").textContent="حالت ورود دستی فعال شد.";updateFulfillmentUI();
+}
+function resetCustomerSubscriptionState(){
+  customerSubscriptionProfile=null;el("customerSubscriptionCode").value="";el("customerSubscriptionMessage").textContent="";
+  el("clearCustomerSubscription").hidden=true;el("customerIdentityFields").hidden=false;updateFulfillmentUI();
+}
+
 function normalizePublicPhone(value){
   const persian="۰۱۲۳۴۵۶۷۸۹",arabic="٠١٢٣٤٥٦٧٨٩";
   let digits=String(value||"").replace(/[۰-۹٠-٩]/g,ch=>{
@@ -1658,10 +1708,12 @@ function updateFulfillmentUI(){
   const method=document.querySelector('input[name="fulfillmentMethod"]:checked')?.value||"delivery";
   const pickup=method==="store_pickup";
   const postal=method==="post"||method==="tipax";
-  el("shippingAddressWrap").hidden=pickup||postal;
-  el("shippingAddress").required=!pickup&&!postal;
-  el("postalRecipientWrap").hidden=!postal;
-  ["recipientName","recipientAddress","recipientPhone","recipientPostalCode"].forEach(id=>el(id).required=postal);
+  const hasSubscription=!!customerSubscriptionProfile&&customerSubscriptionProfile.store_id===storeId;
+  el("customerIdentityFields").hidden=hasSubscription;
+  el("shippingAddressWrap").hidden=pickup||postal||hasSubscription;
+  el("shippingAddress").required=!pickup&&!postal&&!hasSubscription;
+  el("postalRecipientWrap").hidden=!postal||hasSubscription;
+  ["recipientName","recipientAddress","recipientPhone","recipientPostalCode"].forEach(id=>el(id).required=postal&&!hasSubscription);
   const labels={delivery:"آدرس کامل محل تحویل",courier:"آدرس کامل برای ارسال با پیک",dokanto_fleet:"آدرس کامل برای ارسال با ناوگان دکانتو"};
   if(labels[method])el("shippingAddressLabel").textContent=labels[method];
 }
@@ -1761,6 +1813,8 @@ el("checkoutForm").addEventListener("submit",async function(e){
     el("paymentPanel").hidden=false;
     cartItems={};saveCart();updateCart();
     el("checkoutForm").reset();
+    resetCustomerSubscriptionState();
+    el("customerSubscriptionLookup").hidden=!customerSubscriptionEnabled;
     el("cartPanel").hidden=true;el("checkoutPanel").hidden=true;el("trackingPanel").hidden=true;
     el("orderResult").scrollIntoView({behavior:"smooth",block:"start"});
   }catch(err){
@@ -2272,6 +2326,8 @@ async function submitComplaint(event){
 /* جست‌وجوی محصولات */
 
 // ثبت فرم پرداخت باید با submit handler انجام شود تا صفحه به‌صورت پیش‌فرض reload نشود.
+el("loadCustomerSubscription").addEventListener("click",loadCustomerSubscription);
+el("clearCustomerSubscription").addEventListener("click",clearCustomerSubscription);
 el("paymentForm").addEventListener("submit",submitPaymentParts);
 el("payTransferToggle").addEventListener("change",updatePaymentMethodFields);
 el("payChequeToggle").addEventListener("change",updatePaymentMethodFields);
