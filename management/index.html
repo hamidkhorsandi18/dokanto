@@ -273,12 +273,9 @@ function localDate(value){if(!value)return "";const d=new Date(value);const p=n=
 async function loadPlatformModules(){
   const notice=$("platformModuleNotice"),modules=$("platformModules");
   try{
-    const [overview,ads,subscriptions,complaints,discountCodes]=await Promise.all([
+    const [overview,subscriptions]=await Promise.all([
       request("/rest/v1/rpc/management_get_overview",{method:"POST",body:"{}"}),
-      request("/rest/v1/rpc/management_list_ads",{method:"POST",body:"{}"}),
-      request("/rest/v1/rpc/management_list_subscriptions",{method:"POST",body:"{}"}),
-      request("/rest/v1/rpc/management_list_complaints",{method:"POST",body:"{}"}),
-      request("/rest/v1/rpc/management_list_discount_codes",{method:"POST",body:"{}"})
+      request("/rest/v1/rpc/management_list_subscriptions",{method:"POST",body:"{}"})
     ]);
     $("overviewProducts").textContent=faNum(overview.products_total);
     $("overviewOrders").textContent=faNum(overview.orders_total);
@@ -286,11 +283,17 @@ async function loadPlatformModules(){
     $("overviewRevenue").textContent=faNum(overview.paid_revenue);
     $("overviewSubscriptions").textContent=faNum(overview.subscriptions_active);
     $("overviewExpired").textContent=faNum(overview.subscriptions_expired);
-    renderAdStoreChoices();renderSubscriptionStores();renderAds(Array.isArray(ads)?ads:[]);renderSubscriptions(Array.isArray(subscriptions)?subscriptions:[]);renderComplaints(Array.isArray(complaints)?complaints:[]);renderDiscountCodes(Array.isArray(discountCodes)?discountCodes:[]);renderDiscountStores();
+    renderSubscriptionStores();
+    renderSubscriptions(Array.isArray(subscriptions)?subscriptions:[]);
+    // Keep unrelated modules hidden until their own database migrations are installed.
+    ["adForm","discountForm","complaintsList"].forEach(id=>{
+      const panel=$(id)?.closest("section.panel");
+      if(panel)panel.classList.add("hidden");
+    });
     notice.classList.add("hidden");modules.classList.remove("hidden");
   }catch(error){
     modules.classList.add("hidden");notice.classList.remove("hidden");
-    notice.textContent="امکانات تبلیغات، اشتراک، گزارش، شکایت و کد تخفیف هنوز روی دیتابیس فعال نشده‌اند یا دسترسی امن آن‌ها تأیید نشد. پس از نصب مهاجرت مربوطه این بخش خودکار فعال می‌شود.";
+    notice.textContent="بارگذاری بخش اشتراک فروشگاه‌ها ناموفق بود. دسترسی مدیر و اتصال دیتابیس را بررسی کنید: "+(error.message||"خطای نامشخص");
   }
 }
 function renderAdStoreChoices(){
