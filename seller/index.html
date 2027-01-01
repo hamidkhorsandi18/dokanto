@@ -195,7 +195,7 @@
 <script>
 const API="https://mjv3mbyigcqbv6a4kh9a.baas.arianet.app";
 const KEY="baas_pub_pIByzK9zwHYYLExaeY8S4RQ5HA4hP5pO";
-let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],creditBalances=[],creditBalanceReady=false,editingProductId=null,storeSubscription=null,financeCapabilities=null,sellerSalesReport=null,creditAccountsError=null,paymentReceiptsError=null,customerSubscriptions=[];
+let session=null,sellerUserId=null,stores=[],storeId=null,products=[],orders=[],orderItems=[],paymentParts=[],paymentReceipts=[],cheques=[],creditAccounts=[],creditBalances=[],creditBalanceReady=false,editingProductId=null,storeSubscription=null,storeSubscriptionError=false,financeCapabilities=null,sellerSalesReport=null,creditAccountsError=null,paymentReceiptsError=null,customerSubscriptions=[];
 const $=id=>document.getElementById(id);
 function headers(extra={}){return {apikey:KEY,Authorization:"Bearer "+(session?.access_token||KEY),"Content-Type":"application/json",...extra}}
 async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{...headers(),...(options.headers||{})}});const t=await r.text();let data;try{data=t?JSON.parse(t):null}catch{data=t}if(!r.ok)throw new Error(data?.message||data?.msg||data?.hint||("خطای سرور: "+r.status));return data}
@@ -241,12 +241,12 @@ async function loadAll(){
       request("/rest/v1/order_payment_parts?select=id,order_id,store_id,method,amount,status,created_at,review_note&store_id=eq."+storeId+"&order=created_at.desc").catch(()=>[]),
       request("/rest/v1/store_credit_accounts?select=id,customer_name,customer_phone,credit_limit,credit_due_days,is_active,updated_at&store_id=eq."+storeId+"&order=updated_at.desc").then(rows=>({ok:true,rows})).catch(error=>({ok:false,error:error.message})),
       request("/rest/v1/rpc/get_store_credit_balances_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>null),
-      request("/rest/v1/rpc/seller_get_store_subscription_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>null),
+      request("/rest/v1/rpc/seller_get_store_subscription_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(error=>({__error:true,message:error.message})),
       request("/rest/v1/rpc/seller_get_finance_capabilities_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>null),
       request("/rest/v1/rpc/seller_get_sales_report_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId,p_months:6})}).catch(()=>null),
       request("/rest/v1/rpc/seller_list_customer_subscriptions_v1",{method:"POST",body:JSON.stringify({p_store_id:storeId})}).catch(()=>[]),
     ]);
-    products=p||[];orders=o||[];paymentParts=parts||[];creditAccounts=accounts?.ok?accounts.rows||[]:[];creditAccountsError=accounts?.ok?null:(accounts?.error||'دریافت حساب‌های اعتباری ممکن نشد.');financeCapabilities=capabilities||null;creditBalanceReady=Array.isArray(balances)&&financeCapabilities?.balances===true;creditBalances=creditBalanceReady?balances:[];storeSubscription=Array.isArray(subscription)?subscription[0]||null:subscription||null;sellerSalesReport=salesReport&&typeof salesReport==="object"?salesReport:null;customerSubscriptions=Array.isArray(customerSubs)?customerSubs:[];
+    products=p||[];orders=o||[];paymentParts=parts||[];creditAccounts=accounts?.ok?accounts.rows||[]:[];creditAccountsError=accounts?.ok?null:(accounts?.error||'دریافت حساب‌های اعتباری ممکن نشد.');financeCapabilities=capabilities||null;creditBalanceReady=Array.isArray(balances)&&financeCapabilities?.balances===true;creditBalances=creditBalanceReady?balances:[];storeSubscriptionError=!!subscription?.__error;storeSubscription=Array.isArray(subscription)?subscription[0]||null:(storeSubscriptionError?null:(subscription||null));sellerSalesReport=salesReport&&typeof salesReport==="object"?salesReport:null;customerSubscriptions=Array.isArray(customerSubs)?customerSubs:[];
     const orderIds=orders.map(x=>x.id);
     const partIds=paymentParts.map(x=>x.id);
     const [items,receipts,chequeRows]=await Promise.all([
@@ -781,8 +781,12 @@ async function downloadSellerBackup(){
 function renderSellerSubscription(){
   const info=$("sellerSubscriptionInfo"),badge=$("sellerSubscriptionBadge");
   if(!storeSubscription){
-    info.textContent="هنوز اطلاعات اشتراک از سامانه دریافت نشده است؛ پس از فعال‌شدن بخش اشتراک در سرور، وضعیت اینجا نمایش داده می‌شود.";
-    badge.textContent="نامشخص";badge.className="badge";return;
+    if(storeSubscriptionError){
+      info.textContent="دریافت وضعیت اشتراک از سرور ممکن نشد؛ اتصال و دسترسی را بررسی کنید.";
+      badge.textContent="نامشخص";badge.className="badge";return;
+    }
+    info.textContent="این فروشگاه هنوز اشتراک ندارد.";
+    badge.textContent="بدون اشتراک";badge.className="badge";return;
   }
   const labels={active:"فعال",pending:"در انتظار شروع یا پرداخت",expired:"منقضی",cancelled:"لغوشده"};
   const plan=storeSubscription.plan_code==="annual_plus"?"سالانه پیشرفته":"سالانه پایه";
